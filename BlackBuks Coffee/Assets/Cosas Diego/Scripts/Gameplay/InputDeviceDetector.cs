@@ -21,13 +21,21 @@ public class InputDeviceDetector : Singleton<InputDeviceDetector>
 
     private void Update()
     {
-        if (IsGamepadInputDetected())
+        bool isAnyKeyDown = Input.anyKeyDown;
+
+        if (isAnyKeyDown && IsAnyJoystickButtonDown(GamepadDetectionButtonCount))
         {
             SetUsingGamepad(true);
             return;
         }
 
-        if (IsKeyboardOrMouseInputDetected())
+        if (IsStickMovedWithoutKeyboard())
+        {
+            SetUsingGamepad(true);
+            return;
+        }
+
+        if (isAnyKeyDown && !IsAnyJoystickButtonDown(JoystickExclusionButtonCount))
         {
             SetUsingGamepad(false);
         }
@@ -42,24 +50,13 @@ public class InputDeviceDetector : Singleton<InputDeviceDetector>
         OnDeviceChanged?.Invoke(IsUsingGamepad);
     }
 
-    private bool IsGamepadInputDetected()
+    private bool IsStickMovedWithoutKeyboard()
     {
-        if (IsAnyJoystickButtonDown(GamepadDetectionButtonCount))
-            return true;
-
         bool isStickMoved =
             Mathf.Abs(Input.GetAxisRaw("Horizontal")) > StickDeadZone ||
             Mathf.Abs(Input.GetAxisRaw("Vertical")) > StickDeadZone;
 
         return isStickMoved && !IsAnyKeyboardMovementKeyHeld();
-    }
-
-    private bool IsKeyboardOrMouseInputDetected()
-    {
-        if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1))
-            return true;
-
-        return Input.anyKeyDown && !IsAnyJoystickButtonDown(JoystickExclusionButtonCount);
     }
 
     private bool IsAnyJoystickButtonDown(int buttonCount)

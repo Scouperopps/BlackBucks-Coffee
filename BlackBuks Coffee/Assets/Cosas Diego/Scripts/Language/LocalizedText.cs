@@ -9,6 +9,7 @@ public class LocalizedText : MonoBehaviour
     private Text _uiText;
     private TMP_Text _tmpText;
     private string _defaultText;
+    private bool _isSubscribed;
 
     private void Awake()
     {
@@ -21,24 +22,36 @@ public class LocalizedText : MonoBehaviour
 
     private void OnEnable()
     {
-        if (LocalizationManager.Instance != null)
-        {
-            LocalizationManager.Instance.OnLanguageChanged += RefreshText;
-            RefreshText();
-        }
-    }
-
-    private void Start()
-    {
+        SubscribeToLanguageChanges();
         RefreshText();
     }
 
     private void OnDisable()
     {
-        if (LocalizationManager.Instance != null)
+        if (_isSubscribed && LocalizationManager.Instance != null)
         {
             LocalizationManager.Instance.OnLanguageChanged -= RefreshText;
         }
+
+        _isSubscribed = false;
+    }
+
+    private void Start()
+    {
+        if (!_isSubscribed)
+        {
+            SubscribeToLanguageChanges();
+            RefreshText();
+        }
+    }
+
+    private void SubscribeToLanguageChanges()
+    {
+        if (_isSubscribed || LocalizationManager.Instance == null)
+            return;
+
+        LocalizationManager.Instance.OnLanguageChanged += RefreshText;
+        _isSubscribed = true;
     }
 
     public void RefreshText()

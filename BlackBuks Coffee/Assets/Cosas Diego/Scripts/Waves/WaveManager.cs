@@ -18,8 +18,12 @@ public class WaveManager : Singleton<WaveManager>
     [SerializeField] private float _secondsBetweenWaves = 3f;
     [FormerlySerializedAs("_spawnJitter")]
     [SerializeField] [Range(0f, 0.5f)] private float _spawnTimeJitterRatio = 0.2f;
+    [SerializeField] private int _customerPoolPrewarmCount = 6;
+
+    private readonly Stack<Customer> _customerPool = new Stack<Customer>();
 
     private Coroutine _levelRoutine;
+    private System.Action<Customer> _releaseCustomerHandler;
     private int _activeCustomerCount;
     private int _angryCustomerCount;
     private bool _hasLevelStarted;
@@ -32,21 +36,36 @@ public class WaveManager : Singleton<WaveManager>
     public event Action OnAllWavesCompleted;
     public event Action<bool> OnCustomerResolved;
 
-    private void Update()
+    protected override void OnSingletonAwake()
     {
-        if (!IsGamePlaying())
-            return;
-
-        if (!_hasLevelStarted)
-        {
-            StartLevel(LevelSelectionState.SelectedLevelIndex);
-        }
+        _releaseCustomerHandler = ReleaseCustomerToPool;
     }
 
-    public void StartLevel(int levelIndex)
+    private void Start()
     {
-        if (levelIndex < 0 || levelIndex >= _levels.Count)
+        if (Instance != this)
             return;
+
+        PrewarmCustomerPool();
+    }
+
+    private void Update()
+    {
+        if (_hasLevelStarted || !GameManager.IsPlayingNow)
+            return;
+
+        StartLevel(LevelSelectionState.SelectedLevelNumber);
+    }
+
+    public void StartLevel(int levelNumber)
+    {
+        int levelListIndex = levelNumber - 1;
+
+        if (levelListIndex < 0 || levelListIndex >= _levels.Count)
+        {
+            GameLog.Warning($"[WaveManager] No level data configured for level {levelNumber}.");
+            return;
+        }
 
         if (_levelRoutine != null)
         {
@@ -58,7 +77,7 @@ public class WaveManager : Singleton<WaveManager>
         _angryCustomerCount = 0;
         _haveAllWavesSpawned = false;
 
-        _levelRoutine = StartCoroutine(RunLevelRoutine(_levels[levelIndex]));
+        _levelRoutine = StartCoroutine(RunLevelRoutine(_levels[levelListIndex]));
     }
 
     public void ResetLevelState()
@@ -75,23 +94,18 @@ public class WaveManager : Singleton<WaveManager>
         _haveAllWavesSpawned = false;
     }
 
-    private bool IsGamePlaying()
-    {
-        return GameManager.Instance != null && GameManager.Instance.IsPlaying;
-    }
-
     private IEnumerator RunLevelRoutine(LevelData level)
     {
         for (int waveIndex = 0; waveIndex < level.waves.Count; waveIndex++)
         {
-            yield return StartCoroutine(WaitWhilePlayingRoutine(_secondsBetweenWaves));
+            yield return WaitWhilePlayingRoutine(_secondsBetweenWaves);
 
             OnWaveStarted?.Invoke(waveIndex);
 
-            yield return StartCoroutine(SpawnWaveRoutine(
+            yield return SpawnWaveRoutine(
                 level.waves[waveIndex],
                 level.customerPatienceSeconds,
-                level.maxItemsPerOrder));
+                level.maxItemsPerOrder);
         }
 
         _haveAllWavesSpawned = true;
@@ -103,7 +117,7 @@ public class WaveManager : Singleton<WaveManager>
     {
         for (int i = 0; i < wave.customerCount; i++)
         {
-            while (!IsGamePlaying())
+            while (!GameManager.IsPlayingNow)
             {
                 yield return null;
             }
@@ -111,7 +125,7 @@ public class WaveManager : Singleton<WaveManager>
             SpawnCustomer(customerPatienceSeconds, maxItemsPerOrder);
 
             float jitterMultiplier = UnityEngine.Random.Range(1f - _spawnTimeJitterRatio, 1f + _spawnTimeJitterRatio);
-            yield return StartCoroutine(WaitWhilePlayingRoutine(wave.secondsBetweenSpawns * jitterMultiplier));
+            yield return WaitWhilePlayingRoutine(wave.secondsBetweenSpawns * jitterMultiplier);
         }
     }
 
@@ -121,7 +135,7 @@ public class WaveManager : Singleton<WaveManager>
 
         while (elapsedSeconds < durationSeconds)
         {
-            if (IsGamePlaying())
+            if (GameManager.IsPlayingNow)
             {
                 elapsedSeconds += Time.deltaTime;
             }
@@ -135,7 +149,7 @@ public class WaveManager : Singleton<WaveManager>
         if (_customerPrefab == null || _customerSpawnPoint == null)
             return;
 
-        Customer customer = Instantiate(_customerPrefab, _customerSpawnPoint.position, _customerSpawnPoint.rotation);
+        Customer customer = AcquireCustomer();
         customer.Initialize(_registerPoint, _exitPoint, customerPatienceSeconds, maxItemsPerOrder);
 
         if (CustomerManager.Instance != null)
@@ -145,6 +159,45 @@ public class WaveManager : Singleton<WaveManager>
 
         customer.OnCustomerLeft += HandleCustomerLeft;
         _activeCustomerCount++;
+    }
+
+    private Customer AcquireCustomer()
+    {
+        Customer customer;
+
+        if (_customerPool.Count > 0)
+        {
+            customer = _customerPool.Pop();
+            customer.transform.SetPositionAndRotation(_customerSpawnPoint.position, _customerSpawnPoint.rotation);
+            customer.gameObject.SetActive(true);
+        }
+        else
+        {
+            customer = Instantiate(_customerPrefab, _customerSpawnPoint.position, _customerSpawnPoint.rotation);
+            customer.SetReleaseHandler(_releaseCustomerHandler);
+        }
+
+        return customer;
+    }
+
+    private void ReleaseCustomerToPool(Customer customer)
+    {
+        customer.gameObject.SetActive(false);
+        _customerPool.Push(customer);
+    }
+
+    private void PrewarmCustomerPool()
+    {
+        if (_customerPrefab == null || _customerSpawnPoint == null)
+            return;
+
+        for (int i = 0; i < _customerPoolPrewarmCount; i++)
+        {
+            Customer customer = Instantiate(_customerPrefab, _customerSpawnPoint.position, _customerSpawnPoint.rotation);
+            customer.SetReleaseHandler(_releaseCustomerHandler);
+            customer.gameObject.SetActive(false);
+            _customerPool.Push(customer);
+        }
     }
 
     private void HandleCustomerLeft(Customer customer, bool wasSatisfied)

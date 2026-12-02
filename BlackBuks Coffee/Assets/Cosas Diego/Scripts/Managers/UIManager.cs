@@ -14,49 +14,67 @@ public class UIManager : Singleton<UIManager>
     [SerializeField] private GameObject _achievementsPanel;
     [SerializeField] private GameObject _creditsPanel;
 
+    private GameObject[] _allPanels;
+
+    protected override void OnSingletonAwake()
+    {
+        _allPanels = new[]
+        {
+            _mainMenuPanel, _saveMenuPanel, _levelSelectionPanel, _gameUIPanel,
+            _pausePanel, _settingsPanel, _tutorialPanel, _victoryPanel,
+            _defeatPanel, _achievementsPanel, _creditsPanel
+        };
+    }
+
     public void DisplayPanelsForState(GameState state)
     {
-        HideAllPanels();
+        GameObject primaryPanel = GetPrimaryPanel(state);
+        GameObject secondaryPanel = GetSecondaryPanel(state);
 
+        for (int i = 0; i < _allPanels.Length; i++)
+        {
+            GameObject panel = _allPanels[i];
+            bool shouldBeActive = panel != null && (panel == primaryPanel || panel == secondaryPanel);
+
+            SetPanelActive(panel, shouldBeActive);
+        }
+    }
+
+    private GameObject GetPrimaryPanel(GameState state)
+    {
         switch (state)
         {
             case GameState.MainMenu:
-                SetPanelActive(_mainMenuPanel, true);
-                break;
-
+                return _mainMenuPanel;
             case GameState.SaveMenu:
-                SetPanelActive(_saveMenuPanel, true);
-                break;
-
+                return _saveMenuPanel;
             case GameState.LevelSelection:
-                SetPanelActive(_levelSelectionPanel, true);
-                break;
-
+                return _levelSelectionPanel;
             case GameState.Playing:
-                SetPanelActive(_gameUIPanel, true);
-                break;
-
             case GameState.Paused:
-                SetPanelActive(_gameUIPanel, true);
-                SetPanelActive(_pausePanel, true);
-                break;
-
-            case GameState.Settings:
-                SetPanelActive(_settingsPanel, true);
-                break;
-
             case GameState.Tutorial:
-                SetPanelActive(_gameUIPanel, true);
-                SetPanelActive(_tutorialPanel, true);
-                break;
-
+                return _gameUIPanel;
+            case GameState.Settings:
+                return _settingsPanel;
             case GameState.Victory:
-                SetPanelActive(_victoryPanel, true);
-                break;
-
+                return _victoryPanel;
             case GameState.Defeat:
-                SetPanelActive(_defeatPanel, true);
-                break;
+                return _defeatPanel;
+            default:
+                return null;
+        }
+    }
+
+    private GameObject GetSecondaryPanel(GameState state)
+    {
+        switch (state)
+        {
+            case GameState.Paused:
+                return _pausePanel;
+            case GameState.Tutorial:
+                return _tutorialPanel;
+            default:
+                return null;
         }
     }
 
@@ -75,24 +93,9 @@ public class UIManager : Singleton<UIManager>
         SetPanelActive(_saveMenuPanel, isActive);
     }
 
-    private void HideAllPanels()
-    {
-        GameObject[] allPanels =
-        {
-            _mainMenuPanel, _saveMenuPanel, _levelSelectionPanel, _gameUIPanel,
-            _pausePanel, _settingsPanel, _tutorialPanel, _victoryPanel,
-            _defeatPanel, _achievementsPanel, _creditsPanel
-        };
-
-        foreach (GameObject panel in allPanels)
-        {
-            SetPanelActive(panel, false);
-        }
-    }
-
     private void SetPanelActive(GameObject panel, bool isActive)
     {
-        if (panel != null)
+        if (panel != null && panel.activeSelf != isActive)
         {
             panel.SetActive(isActive);
         }

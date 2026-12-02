@@ -18,6 +18,8 @@ public class SaveMenuUI : MonoBehaviour
 
     [SerializeField] private SlotCardUI[] _slotCards;
 
+    private bool _areListenersRegistered;
+
     private void OnEnable()
     {
         RefreshSlotCards();
@@ -30,13 +32,10 @@ public class SaveMenuUI : MonoBehaviour
 
         foreach (SlotCardUI card in _slotCards)
         {
-            SaveData slotData = SaveSystem.LoadSlot(card.slotIndex);
-
-            UpdateCardTexts(card, slotData);
-            RegisterCardButtonListeners(card);
+            UpdateCardTexts(card, SaveSystem.PeekSlot(card.slotIndex));
         }
 
-        SaveSystem.LoadPreferredSlot();
+        RegisterCardButtonListeners();
     }
 
     public void OnBackButtonClicked()
@@ -77,20 +76,28 @@ public class SaveMenuUI : MonoBehaviour
         }
     }
 
-    private void RegisterCardButtonListeners(SlotCardUI card)
+    private void RegisterCardButtonListeners()
     {
-        int slotIndex = card.slotIndex;
+        if (_areListenersRegistered)
+            return;
 
-        if (card.selectButton != null)
-        {
-            card.selectButton.onClick.RemoveAllListeners();
-            card.selectButton.onClick.AddListener(() => SelectSlot(slotIndex));
-        }
+        _areListenersRegistered = true;
 
-        if (card.deleteButton != null)
+        foreach (SlotCardUI card in _slotCards)
         {
-            card.deleteButton.onClick.RemoveAllListeners();
-            card.deleteButton.onClick.AddListener(() => DeleteSlot(slotIndex));
+            int slotIndex = card.slotIndex;
+
+            if (card.selectButton != null)
+            {
+                card.selectButton.onClick.RemoveAllListeners();
+                card.selectButton.onClick.AddListener(() => SelectSlot(slotIndex));
+            }
+
+            if (card.deleteButton != null)
+            {
+                card.deleteButton.onClick.RemoveAllListeners();
+                card.deleteButton.onClick.AddListener(() => DeleteSlot(slotIndex));
+            }
         }
     }
 
@@ -110,6 +117,6 @@ public class SaveMenuUI : MonoBehaviour
         SaveSystem.DeleteSlot(slotIndex);
 
         RefreshSlotCards();
-        Debug.Log($"[SaveMenu] Slot {slotIndex} deleted successfully.");
+        GameLog.Info($"[SaveMenu] Slot {slotIndex} deleted successfully.");
     }
 }

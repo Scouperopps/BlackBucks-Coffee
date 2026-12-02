@@ -5,37 +5,72 @@ using UnityEngine.Serialization;
 
 public class CustomerOrderUI : MonoBehaviour
 {
+    private const string Header = "<b>ORDERS IN PROGRESS:</b>\n";
+    private const string EmptyMessage = "Waiting for customers...";
+
     [FormerlySerializedAs("orderText")]
     [SerializeField] private TextMeshProUGUI _orderText;
 
-    private readonly StringBuilder _orderListBuilder = new StringBuilder();
+    private readonly StringBuilder _orderListBuilder = new StringBuilder(128);
+    private int _lastStateVersion = -1;
+
+    private void OnEnable()
+    {
+        _lastStateVersion = -1;
+    }
 
     private void Update()
     {
-        if (_orderText == null)
+        if (_orderText == null || _lastStateVersion == Customer.StateVersion)
             return;
 
-        Customer[] customers = FindObjectsByType<Customer>(FindObjectsSortMode.None);
+        if (CustomerManager.Instance == null)
+            return;
 
+        _lastStateVersion = Customer.StateVersion;
+        RebuildOrderList(CustomerManager.Instance.WaitingCustomers);
+    }
+
+    private void RebuildOrderList(System.Collections.Generic.IReadOnlyList<Customer> waitingCustomers)
+    {
         _orderListBuilder.Clear();
-        _orderListBuilder.Append("<b>ORDERS IN PROGRESS:</b>\n");
+        _orderListBuilder.Append(Header);
 
         bool hasWaitingCustomer = false;
 
-        foreach (Customer customer in customers)
+        for (int i = 0; i < waitingCustomers.Count; i++)
         {
-            if (customer.State != CustomerState.WaitingForOrder)
+            Customer customer = waitingCustomers[i];
+
+            if (customer == null || customer.State != CustomerState.WaitingForOrder)
                 continue;
 
             hasWaitingCustomer = true;
-            _orderListBuilder.Append($"- Orders: {string.Join(" + ", customer.PendingOrder)}\n");
+            AppendCustomerOrder(customer);
         }
 
         if (!hasWaitingCustomer)
         {
-            _orderListBuilder.Append("Waiting for customers...");
+            _orderListBuilder.Append(EmptyMessage);
         }
 
         _orderText.text = _orderListBuilder.ToString();
+    }
+
+    private void AppendCustomerOrder(Customer customer)
+    {
+        _orderListBuilder.Append("- Orders: ");
+
+        for (int i = 0; i < customer.PendingOrder.Count; i++)
+        {
+            if (i > 0)
+            {
+                _orderListBuilder.Append(" + ");
+            }
+
+            _orderListBuilder.Append(customer.PendingOrder[i].ToString());
+        }
+
+        _orderListBuilder.Append('\n');
     }
 }

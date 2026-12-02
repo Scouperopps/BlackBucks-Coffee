@@ -1,4 +1,4 @@
 public static class LevelSelectionState
 {
-    public static int SelectedLevelIndex = 0;
+    public static int SelectedLevelNumber = 1;
 }

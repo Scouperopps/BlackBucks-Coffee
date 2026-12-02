@@ -10,6 +10,7 @@ public class CustomerManager : Singleton<CustomerManager>
         public Customer customer;
         public float remainingPatienceSeconds;
         public float initialPatienceSeconds;
+        public CustomerMood lastMood = CustomerMood.Happy;
     }
 
     private const float MinimumPatienceSeconds = 0.01f;
@@ -37,11 +38,13 @@ public class CustomerManager : Singleton<CustomerManager>
     private readonly List<Customer> _waitingCustomers = new List<Customer>();
     private readonly List<TrackedCustomer> _trackedCustomers = new List<TrackedCustomer>();
 
+    public IReadOnlyList<Customer> WaitingCustomers => _waitingCustomers;
+
     public event Action<Customer, CustomerMood> OnCustomerMoodChanged;
 
     private void Update()
     {
-        if (!IsGameplayActive())
+        if (!GameManager.IsGameplayActiveNow)
             return;
 
         for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
@@ -60,7 +63,13 @@ public class CustomerManager : Singleton<CustomerManager>
             tracked.remainingPatienceSeconds -= Time.deltaTime;
 
             float remainingPatienceRatio = tracked.remainingPatienceSeconds / tracked.initialPatienceSeconds;
-            OnCustomerMoodChanged?.Invoke(tracked.customer, GetMood(remainingPatienceRatio));
+            CustomerMood mood = GetMood(remainingPatienceRatio);
+
+            if (mood != tracked.lastMood)
+            {
+                tracked.lastMood = mood;
+                OnCustomerMoodChanged?.Invoke(tracked.customer, mood);
+            }
 
             if (tracked.remainingPatienceSeconds <= 0f)
             {
@@ -160,6 +169,7 @@ public class CustomerManager : Singleton<CustomerManager>
 
         tracked.remainingPatienceSeconds = totalPatienceSeconds;
         tracked.initialPatienceSeconds = Mathf.Max(MinimumPatienceSeconds, totalPatienceSeconds);
+        tracked.lastMood = CustomerMood.Happy;
     }
 
     public float CalculateTotalPatience(int orderItemCount, float basePatienceSeconds)
@@ -181,11 +191,6 @@ public class CustomerManager : Singleton<CustomerManager>
         _registerQueue.Clear();
         _waitingCustomers.Clear();
         _trackedCustomers.Clear();
-    }
-
-    private bool IsGameplayActive()
-    {
-        return GameManager.Instance != null && GameManager.Instance.IsGameplayActive;
     }
 
     private bool IsCustomerWaiting(Customer customer)
@@ -256,6 +261,12 @@ public class CustomerManager : Singleton<CustomerManager>
         UpdateRegisterQueuePositions();
         UpdateWaitingPositions();
 
-        _trackedCustomers.RemoveAll(tracked => tracked.customer == customer);
+        for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
+        {
+            if (_trackedCustomers[i].customer == customer)
+            {
+                _trackedCustomers.RemoveAt(i);
+            }
+        }
     }
 }

@@ -14,9 +14,11 @@ public class PlayerMovement : MonoBehaviour
     [SerializeField] private Transform _cameraTransform;
 
     private CharacterController _characterController;
+    private Transform _transform;
 
     private void Awake()
     {
+        _transform = transform;
         _characterController = GetComponent<CharacterController>();
 
         if (_cameraTransform == null)
@@ -38,13 +40,10 @@ public class PlayerMovement : MonoBehaviour
         if (DeliveryOrderUI.IsOpen)
             return false;
 
-        if (GameManager.Instance == null)
-            return false;
-
-        if (GameManager.Instance.IsPlaying)
+        if (GameManager.IsPlayingNow)
             return true;
 
-        if (GameManager.Instance.CurrentState != GameState.Tutorial)
+        if (!GameManager.IsGameplayActiveNow)
             return false;
 
         if (TutorialManager.Instance == null || !TutorialManager.Instance.IsTutorialActive)
@@ -57,6 +56,9 @@ public class PlayerMovement : MonoBehaviour
     {
         float horizontalInput = Input.GetAxisRaw("Horizontal");
         float verticalInput = Input.GetAxisRaw("Vertical");
+
+        if (horizontalInput == 0f && verticalInput == 0f)
+            return;
 
         Vector3 cameraForward = _cameraTransform.forward;
         Vector3 cameraRight = _cameraTransform.right;
@@ -73,7 +75,7 @@ public class PlayerMovement : MonoBehaviour
         if (movement.sqrMagnitude > RotationSqrMagnitudeThreshold)
         {
             Quaternion targetRotation = Quaternion.LookRotation(movement);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
+            _transform.rotation = Quaternion.Slerp(_transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
         }
     }
 }

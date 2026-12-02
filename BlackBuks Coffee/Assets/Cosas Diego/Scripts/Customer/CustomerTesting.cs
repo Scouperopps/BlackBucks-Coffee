@@ -8,7 +8,7 @@ public class Customer : MonoBehaviour
     private const float StartingSatisfactionScore = 80f;
     private const float OrderTakenSatisfactionBonus = 30f;
     private const float RotationSpeed = 10f;
-    private const float ArrivalDistance = 0.05f;
+    private const float ArrivalDistanceSqr = 0.05f * 0.05f;
     private const float RotationSqrMagnitudeThreshold = 0.01f;
     private const string DefaultCustomerName = "Customer";
 
@@ -39,6 +39,8 @@ public class Customer : MonoBehaviour
 
     private readonly List<SphereColor> _pendingOrder = new List<SphereColor>();
 
+    private Transform _transform;
+    private Action<Customer> _releaseHandler;
     private string _customerName;
     private Vector3 _targetPosition;
     private CustomerState _state;
@@ -55,15 +57,29 @@ public class Customer : MonoBehaviour
     public event Action<Customer, bool> OnCustomerLeft;
     public event Action<Customer> OnArrivedAtOrderTable;
 
+    public static int StateVersion { get; private set; }
+
+    private void Awake()
+    {
+        _transform = transform;
+    }
+
+    public void SetReleaseHandler(Action<Customer> releaseHandler)
+    {
+        _releaseHandler = releaseHandler;
+    }
+
     public void Initialize(Transform registerPoint, Transform exitPoint, float patienceSeconds, int maxItemsPerOrder)
     {
-        _targetPosition = registerPoint != null ? registerPoint.position : transform.position;
+        ResetRuntimeState();
+
+        _targetPosition = registerPoint != null ? registerPoint.position : _transform.position;
         _exitPoint = exitPoint;
         _patienceSeconds = patienceSeconds;
         _customerName = PickRandomCustomerName();
 
         GenerateOrder(maxItemsPerOrder);
-        _state = CustomerState.MovingToPoint;
+        SetState(CustomerState.MovingToPoint);
 
         ChangeSatisfactionScore(0f);
     }
@@ -90,7 +106,7 @@ public class Customer : MonoBehaviour
             return;
 
         _targetPosition = queuePosition;
-        _state = CustomerState.MovingToPoint;
+        SetState(CustomerState.MovingToPoint);
     }
 
     public void MoveToWaitingAreaPosition(Vector3 waitingPosition)
@@ -99,7 +115,7 @@ public class Customer : MonoBehaviour
             return;
 
         _targetPosition = waitingPosition;
-        _state = CustomerState.MovingToWaitingPoint;
+        SetState(CustomerState.MovingToWaitingPoint);
     }
 
     public void CallToOrderTable(Transform orderTablePoint)
@@ -108,7 +124,7 @@ public class Customer : MonoBehaviour
             return;
 
         _targetPosition = orderTablePoint.position;
-        _state = CustomerState.MovingToOrderTable;
+        SetState(CustomerState.MovingToOrderTable);
 
         CompleteTutorialStep(TutorialStep.ServeCustomer);
     }
@@ -145,23 +161,21 @@ public class Customer : MonoBehaviour
     public void LeaveStore(bool wasSatisfied)
     {
         _wasSatisfied = wasSatisfied;
-        _state = CustomerState.Leaving;
+        SetState(CustomerState.Leaving);
 
         if (!wasSatisfied && ScoreManager.Instance != null)
         {
             ScoreManager.Instance.AddScore(_satisfactionScore);
-            Debug.Log($"The customer left without an order. Added {_satisfactionScore} points.");
+            GameLog.Info($"The customer left without an order. Added {_satisfactionScore} points.");
         }
     }
 
     private void Update()
     {
-        if (!IsGameplayActive())
+        if (!GameManager.IsGameplayActiveNow)
             return;
 
-        ApplySatisfactionDecay();
-
-        if (_orderDisplay != null)
+        if (ApplySatisfactionDecay() && _orderDisplay != null)
         {
             _orderDisplay.UpdateStarIcons(_satisfactionScore);
         }
@@ -169,64 +183,69 @@ public class Customer : MonoBehaviour
         switch (_state)
         {
             case CustomerState.MovingToPoint:
-                MoveTowardsPosition(_targetPosition, HandleArrivedAtRegister);
+                if (MoveTowardsPosition(_targetPosition))
+                {
+                    HandleArrivedAtRegister();
+                }
                 break;
 
             case CustomerState.MovingToWaitingPoint:
-                MoveTowardsPosition(_targetPosition, HandleArrivedAtWaitingPoint);
+                if (MoveTowardsPosition(_targetPosition))
+                {
+                    HandleArrivedAtWaitingPoint();
+                }
                 break;
 
             case CustomerState.MovingToOrderTable:
-                MoveTowardsPosition(_targetPosition, HandleArrivedAtOrderTable);
+                if (MoveTowardsPosition(_targetPosition))
+                {
+                    HandleArrivedAtOrderTable();
+                }
                 break;
 
             case CustomerState.Leaving:
-                if (_exitPoint != null)
+                if (_exitPoint != null && MoveTowardsPosition(_exitPoint.position))
                 {
-                    MoveTowardsPosition(_exitPoint.position, HandleArrivedAtExit);
+                    HandleArrivedAtExit();
                 }
                 break;
         }
     }
 
-    private bool IsGameplayActive()
-    {
-        return GameManager.Instance != null && GameManager.Instance.IsGameplayActive;
-    }
-
-    private void ApplySatisfactionDecay()
+    private bool ApplySatisfactionDecay()
     {
         bool isWaiting = _state == CustomerState.WaitingAtRegister || _state == CustomerState.WaitingForOrder;
 
-        if (!isWaiting)
-            return;
+        if (!isWaiting || _satisfactionScore <= 0f)
+            return false;
 
         _satisfactionScore = Mathf.Max(0f, _satisfactionScore - _satisfactionDecayPerSecond * Time.deltaTime);
+        return true;
     }
 
-    private void MoveTowardsPosition(Vector3 targetPosition, Action onArrived)
+    private bool MoveTowardsPosition(Vector3 targetPosition)
     {
-        targetPosition.y = transform.position.y;
+        Vector3 currentPosition = _transform.position;
+        targetPosition.y = currentPosition.y;
 
-        transform.position = Vector3.MoveTowards(transform.position, targetPosition, _moveSpeed * Time.deltaTime);
+        Vector3 newPosition = Vector3.MoveTowards(currentPosition, targetPosition, _moveSpeed * Time.deltaTime);
+        _transform.position = newPosition;
 
-        Vector3 direction = targetPosition - transform.position;
+        Vector3 direction = targetPosition - newPosition;
+        float remainingSqrDistance = direction.sqrMagnitude;
 
-        if (direction.sqrMagnitude > RotationSqrMagnitudeThreshold)
+        if (remainingSqrDistance > RotationSqrMagnitudeThreshold)
         {
             Quaternion targetRotation = Quaternion.LookRotation(direction);
-            transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, RotationSpeed * Time.deltaTime);
+            _transform.rotation = Quaternion.Slerp(_transform.rotation, targetRotation, RotationSpeed * Time.deltaTime);
         }
 
-        if (Vector3.Distance(transform.position, targetPosition) < ArrivalDistance)
-        {
-            onArrived?.Invoke();
-        }
+        return remainingSqrDistance < ArrivalDistanceSqr;
     }
 
     private void HandleArrivedAtRegister()
     {
-        _state = CustomerState.WaitingAtRegister;
+        SetState(CustomerState.WaitingAtRegister);
         _satisfactionDecayPerSecond = _satisfactionScore / _patienceSeconds;
 
         if (CustomerManager.Instance != null)
@@ -237,7 +256,7 @@ public class Customer : MonoBehaviour
 
     private void HandleArrivedAtWaitingPoint()
     {
-        _state = CustomerState.WaitingForOrder;
+        SetState(CustomerState.WaitingForOrder);
     }
 
     private void HandleArrivedAtOrderTable()
@@ -249,7 +268,39 @@ public class Customer : MonoBehaviour
     private void HandleArrivedAtExit()
     {
         OnCustomerLeft?.Invoke(this, _wasSatisfied);
-        Destroy(gameObject);
+
+        if (_releaseHandler != null)
+        {
+            _releaseHandler(this);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
+    }
+
+    private void SetState(CustomerState newState)
+    {
+        if (_state == newState)
+            return;
+
+        _state = newState;
+        StateVersion++;
+    }
+
+    private void ResetRuntimeState()
+    {
+        OnCustomerLeft = null;
+        OnArrivedAtOrderTable = null;
+
+        _wasSatisfied = false;
+        _satisfactionScore = StartingSatisfactionScore;
+        _satisfactionDecayPerSecond = 0f;
+
+        if (_orderDisplay != null)
+        {
+            _orderDisplay.ResetDisplay();
+        }
     }
 
     private string PickRandomCustomerName()

@@ -5,63 +5,67 @@ public class PlayerInteraction : MonoBehaviour
 {
     private const KeyCode InteractKey = KeyCode.E;
     private const KeyCode GamepadInteractButton = KeyCode.JoystickButton0;
+    private const int MaxNearbyColliders = 32;
 
     [FormerlySerializedAs("interactionRange")]
     [SerializeField] private float _interactionRange = 1.5f;
 
+    private readonly Collider[] _nearbyColliders = new Collider[MaxNearbyColliders];
+
+    private Transform _transform;
     private PlayerInventory _playerInventory;
-    private IInteractable _closestInteractable;
 
     private void Awake()
     {
+        _transform = transform;
         _playerInventory = GetComponent<PlayerInventory>();
     }
 
     private void Update()
     {
-        if (!CanInteract())
-            return;
-
-        FindClosestInteractable();
-
         bool isInteractPressed = Input.GetKeyDown(InteractKey) || Input.GetKeyDown(GamepadInteractButton);
 
-        if (_closestInteractable != null && isInteractPressed)
+        if (!isInteractPressed || !CanInteract())
+            return;
+
+        IInteractable closestInteractable = FindClosestInteractable();
+
+        if (closestInteractable != null)
         {
-            _closestInteractable.Interact(_playerInventory);
+            closestInteractable.Interact(_playerInventory);
         }
     }
 
     private bool CanInteract()
     {
-        if (DeliveryOrderUI.IsOpen)
-            return false;
-
-        return GameManager.Instance != null && GameManager.Instance.IsGameplayActive;
+        return !DeliveryOrderUI.IsOpen && GameManager.IsGameplayActiveNow;
     }
 
-    private void FindClosestInteractable()
+    private IInteractable FindClosestInteractable()
     {
-        _closestInteractable = null;
+        Vector3 playerPosition = _transform.position;
+        int colliderCount = Physics.OverlapSphereNonAlloc(playerPosition, _interactionRange, _nearbyColliders);
+
+        IInteractable closestInteractable = null;
         float closestDistance = Mathf.Infinity;
 
-        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, _interactionRange);
-
-        foreach (Collider nearbyCollider in nearbyColliders)
+        for (int i = 0; i < colliderCount; i++)
         {
-            IInteractable interactable = nearbyCollider.GetComponentInParent<IInteractable>();
+            IInteractable interactable = _nearbyColliders[i].GetComponentInParent<IInteractable>();
 
             if (interactable == null)
                 continue;
 
-            float distance = Vector3.Distance(transform.position, nearbyCollider.transform.position);
+            float distance = Vector3.Distance(playerPosition, _nearbyColliders[i].transform.position);
 
             if (distance < closestDistance)
             {
                 closestDistance = distance;
-                _closestInteractable = interactable;
+                closestInteractable = interactable;
             }
         }
+
+        return closestInteractable;
     }
 
     private void OnDrawGizmosSelected()

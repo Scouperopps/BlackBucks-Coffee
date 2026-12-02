@@ -20,9 +20,16 @@ public class IsometricCamera : MonoBehaviour
     [FormerlySerializedAs("maxZ")]
     [SerializeField] private float _maxCameraZ = 10f;
 
+    private Transform _transform;
+
+    private void Awake()
+    {
+        _transform = transform;
+    }
+
     private void Start()
     {
-        transform.rotation = Quaternion.Euler(FixedRotationEuler);
+        _transform.rotation = Quaternion.Euler(FixedRotationEuler);
     }
 
     private void LateUpdate()
@@ -34,6 +41,6 @@ public class IsometricCamera : MonoBehaviour
         desiredPosition.x = Mathf.Clamp(desiredPosition.x, _minCameraX, _maxCameraX);
         desiredPosition.z = Mathf.Clamp(desiredPosition.z, _minCameraZ, _maxCameraZ);
 
-        transform.position = Vector3.Lerp(transform.position, desiredPosition, _followSpeed * Time.deltaTime);
+        _transform.position = Vector3.Lerp(_transform.position, desiredPosition, _followSpeed * Time.deltaTime);
     }
 }

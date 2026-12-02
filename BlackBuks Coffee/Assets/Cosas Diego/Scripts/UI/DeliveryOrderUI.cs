@@ -81,6 +81,8 @@ public class DeliveryOrderUI : MonoBehaviour
     private string _matchedCustomerName = "";
     private bool _wasLeftTriggerDown;
     private bool _wasRightTriggerDown;
+    private bool _isLeftTriggerAxisAvailable = true;
+    private bool _isRightTriggerAxisAvailable = true;
 
     public static bool IsOpen { get; private set; }
     public static int LastClosedFrame { get; private set; }
@@ -140,7 +142,7 @@ public class DeliveryOrderUI : MonoBehaviour
 
     private void Update()
     {
-        if (_deliveryPanel == null || !_deliveryPanel.activeSelf)
+        if (!IsOpen)
             return;
 
         if (IsUsingGamepad())
@@ -373,8 +375,8 @@ public class DeliveryOrderUI : MonoBehaviour
         if (Input.GetKeyDown(GamepadXButton)) return ComboButton.X;
         if (Input.GetKeyDown(GamepadYButton)) return ComboButton.Y;
 
-        bool isLeftTriggerDown = IsTriggerPressed(LeftTriggerAxisName) || Input.GetKey(GamepadLeftBumperButton);
-        bool isRightTriggerDown = IsTriggerPressed(RightTriggerAxisName) || Input.GetKey(GamepadRightBumperButton);
+        bool isLeftTriggerDown = IsTriggerPressed(LeftTriggerAxisName, ref _isLeftTriggerAxisAvailable) || Input.GetKey(GamepadLeftBumperButton);
+        bool isRightTriggerDown = IsTriggerPressed(RightTriggerAxisName, ref _isRightTriggerAxisAvailable) || Input.GetKey(GamepadRightBumperButton);
 
         bool wasLeftTriggerJustPressed = isLeftTriggerDown && !_wasLeftTriggerDown;
         bool wasRightTriggerJustPressed = isRightTriggerDown && !_wasRightTriggerDown;
@@ -388,14 +390,18 @@ public class DeliveryOrderUI : MonoBehaviour
         return null;
     }
 
-    private bool IsTriggerPressed(string axisName)
+    private bool IsTriggerPressed(string axisName, ref bool isAxisAvailable)
     {
+        if (!isAxisAvailable)
+            return false;
+
         try
         {
             return Input.GetAxisRaw(axisName) > TriggerPressThreshold;
         }
         catch (ArgumentException)
         {
+            isAxisAvailable = false;
             return false;
         }
     }

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -19,6 +20,19 @@ public class PlayerInventory : MonoBehaviour
 
     private readonly List<SphereColor> _carriedSpheres = new List<SphereColor>();
     private readonly List<GameObject> _sphereVisuals = new List<GameObject>();
+    private readonly Stack<GameObject>[] _visualPools = CreateVisualPools();
+
+    private static Stack<GameObject>[] CreateVisualPools()
+    {
+        Stack<GameObject>[] pools = new Stack<GameObject>[Enum.GetValues(typeof(SphereColor)).Length];
+
+        for (int i = 0; i < pools.Length; i++)
+        {
+            pools[i] = new Stack<GameObject>(4);
+        }
+
+        return pools;
+    }
 
     public IReadOnlyList<SphereColor> CarriedSpheres => _carriedSpheres;
 
@@ -30,14 +44,14 @@ public class PlayerInventory : MonoBehaviour
     {
         if (IsInventoryFull())
         {
-            Debug.Log("Inventory full. You cannot carry more spheres.");
+            GameLog.Info("Inventory full. You cannot carry more spheres.");
             return false;
         }
 
         _carriedSpheres.Add(color);
         CreateSphereVisual(color);
 
-        Debug.Log($"Picked up a {color} sphere. Carrying ({_carriedSpheres.Count}/{_maxCapacity})");
+        GameLog.Info($"Picked up a {color} sphere. Carrying ({_carriedSpheres.Count}/{_maxCapacity})");
 
         return true;
     }
@@ -51,10 +65,10 @@ public class PlayerInventory : MonoBehaviour
 
         _carriedSpheres.RemoveAt(sphereIndex);
 
-        DestroySphereVisualAt(sphereIndex);
+        ReleaseSphereVisualAt(sphereIndex, color);
         RealignSphereVisuals();
 
-        Debug.Log($"Delivered the {color} sphere.");
+        GameLog.Info($"Delivered the {color} sphere.");
 
         return true;
     }
@@ -64,29 +78,25 @@ public class PlayerInventory : MonoBehaviour
         if (_carriedSpheres.Count == 0)
             return;
 
-        _carriedSpheres.Clear();
-
-        foreach (GameObject visual in _sphereVisuals)
+        for (int i = _sphereVisuals.Count - 1; i >= 0; i--)
         {
-            if (visual != null)
-            {
-                Destroy(visual);
-            }
+            ReleaseSphereVisualAt(i, _carriedSpheres[i]);
         }
 
-        _sphereVisuals.Clear();
+        _carriedSpheres.Clear();
 
-        Debug.Log("Dropped all spheres.");
+        GameLog.Info("Dropped all spheres.");
     }
 
     private void CreateSphereVisual(SphereColor color)
     {
-        GameObject prefab = GetSpherePrefab(color);
-
-        if (prefab == null || _sphereHolder == null)
+        if (_sphereHolder == null)
             return;
 
-        GameObject visual = Instantiate(prefab, _sphereHolder);
+        GameObject visual = AcquireSphereVisual(color);
+
+        if (visual == null)
+            return;
 
         visual.transform.localPosition = Vector3.up * (_sphereVisuals.Count * _stackOffset);
         visual.transform.localRotation = Quaternion.identity;
@@ -94,13 +104,34 @@ public class PlayerInventory : MonoBehaviour
         _sphereVisuals.Add(visual);
     }
 
-    private void DestroySphereVisualAt(int visualIndex)
+    private GameObject AcquireSphereVisual(SphereColor color)
+    {
+        Stack<GameObject> pool = _visualPools[(int)color];
+
+        if (pool.Count > 0)
+        {
+            GameObject pooledVisual = pool.Pop();
+            pooledVisual.SetActive(true);
+            return pooledVisual;
+        }
+
+        GameObject prefab = GetSpherePrefab(color);
+        return prefab != null ? Instantiate(prefab, _sphereHolder) : null;
+    }
+
+    private void ReleaseSphereVisualAt(int visualIndex, SphereColor color)
     {
         if (visualIndex < 0 || visualIndex >= _sphereVisuals.Count)
             return;
 
-        Destroy(_sphereVisuals[visualIndex]);
+        GameObject visual = _sphereVisuals[visualIndex];
         _sphereVisuals.RemoveAt(visualIndex);
+
+        if (visual == null)
+            return;
+
+        visual.SetActive(false);
+        _visualPools[(int)color].Push(visual);
     }
 
     private void RealignSphereVisuals()

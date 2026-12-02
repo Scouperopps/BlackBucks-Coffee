@@ -1,5 +1,3 @@
-using UnityEngine;
-
 public class ScoreManager : Singleton<ScoreManager>
 {
     private float _totalScore;
@@ -9,6 +7,6 @@ public class ScoreManager : Singleton<ScoreManager>
     public void AddScore(float points)
     {
         _totalScore += points;
-        Debug.Log($"Total score updated: {_totalScore} points.");
+        GameLog.Info($"Total score updated: {_totalScore} points.");
     }
 }

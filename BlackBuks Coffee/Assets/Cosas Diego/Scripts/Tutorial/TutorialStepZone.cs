@@ -45,7 +45,7 @@ public class TutorialStepZone : MonoBehaviour
     {
         if (TutorialManager.Instance == null)
         {
-            Debug.LogWarning("[TutorialStepZone] There is no TutorialManager in the scene.");
+            GameLog.Warning("[TutorialStepZone] There is no TutorialManager in the scene.");
             return;
         }
 

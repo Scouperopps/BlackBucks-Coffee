@@ -14,6 +14,9 @@ public class GameManager : Singleton<GameManager>
     public bool IsPlaying => _currentState == GameState.Playing;
     public bool IsGameplayActive => IsPlaying || _currentState == GameState.Tutorial;
 
+    public static bool IsPlayingNow { get; private set; }
+    public static bool IsGameplayActiveNow { get; private set; }
+
     protected override bool PersistAcrossScenes => true;
 
     private void Start()
@@ -29,6 +32,12 @@ public class GameManager : Singleton<GameManager>
 
     protected override void OnDestroy()
     {
+        if (Instance == this)
+        {
+            IsPlayingNow = false;
+            IsGameplayActiveNow = false;
+        }
+
         if (ReputationManager.Instance != null)
         {
             ReputationManager.Instance.OnReputationDepleted -= HandleReputationDepleted;
@@ -96,6 +105,8 @@ public class GameManager : Singleton<GameManager>
     public void SetGameState(GameState newState)
     {
         _currentState = newState;
+        IsPlayingNow = newState == GameState.Playing;
+        IsGameplayActiveNow = IsPlayingNow || newState == GameState.Tutorial;
 
         if (UIManager.Instance != null)
         {

@@ -6,12 +6,12 @@ public class CashRegister : MonoBehaviour, IInteractable
     {
         if (!TryGetCustomerReadyToOrder(out Customer customer))
         {
-            Debug.Log("No customers are ready to order.");
+            GameLog.Info("No customers are ready to order.");
             return;
         }
 
         customer.TakeOrderFromRegister();
-        Debug.Log("Order taken at the register.");
+        GameLog.Info("Order taken at the register.");
     }
 
     public string GetInteractionText()

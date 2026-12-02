@@ -48,7 +48,7 @@ public class OrderTable : MonoBehaviour, IInteractable
             return;
         }
 
-        Debug.Log("You are not carrying spheres and there are no orders waiting for a name.");
+        GameLog.Info("You are not carrying spheres and there are no orders waiting for a name.");
     }
 
     public bool TryAssignCustomerName(StoredOrder order, string customerName)
@@ -96,7 +96,7 @@ public class OrderTable : MonoBehaviour, IInteractable
         customer.CallToOrderTable(transform);
 
         LastAssignmentMessage = $"Order assigned to {customer.CustomerName}.";
-        Debug.Log(LastAssignmentMessage);
+        GameLog.Info(LastAssignmentMessage);
 
         return true;
     }
@@ -119,7 +119,7 @@ public class OrderTable : MonoBehaviour, IInteractable
 
         _storedOrders.Add(newOrder);
 
-        Debug.Log(
+        GameLog.Info(
             $"Order deposited. Spheres: {string.Join(" + ", newOrder.sphereColors)}. " +
             $"Stored orders: {_storedOrders.Count}");
 
@@ -149,7 +149,7 @@ public class OrderTable : MonoBehaviour, IInteractable
             float scoreChange = isOrderCorrect ? CorrectOrderScoreBonus : WrongOrderScorePenalty;
             arrivedCustomer.ChangeSatisfactionScore(scoreChange);
 
-            Debug.Log(
+            GameLog.Info(
                 $"{(isOrderCorrect ? "Correct order" : "Wrong order")} ({scoreChange:+0;-0} points). " +
                 $"Final customer score: {arrivedCustomer.SatisfactionScore}");
 
@@ -158,7 +158,7 @@ public class OrderTable : MonoBehaviour, IInteractable
                 ScoreManager.Instance.AddScore(arrivedCustomer.SatisfactionScore);
             }
 
-            Debug.Log($"Customer {arrivedCustomer.CustomerName} picked up the order.");
+            GameLog.Info($"Customer {arrivedCustomer.CustomerName} picked up the order.");
         };
 
         customer.OnArrivedAtOrderTable += handleCustomerArrived;

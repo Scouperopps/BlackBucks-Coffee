@@ -15,6 +15,7 @@ public class SettingsManager : Singleton<SettingsManager>
     private const float MinimumVolume = 0.0001f;
     private const int DefaultRefreshRateIndex = 1;
     private const float DefaultMasterVolume = 0.8f;
+    private const int ConsoleTargetFrameRate = 60;
 
     [SerializeField] private AudioMixer _mainAudioMixer;
     [SerializeField] private TMP_Dropdown _refreshRateDropdown;
@@ -34,17 +35,32 @@ public class SettingsManager : Singleton<SettingsManager>
         ApplySavedSettings();
     }
 
+    private void OnApplicationPause(bool isPaused)
+    {
+        if (isPaused)
+        {
+            PlayerPrefs.Save();
+        }
+    }
+
     public void SetRefreshRate(int refreshRateIndex)
     {
         if (refreshRateIndex < 0 || refreshRateIndex >= _availableRefreshRates.Count)
             return;
 
-        Application.targetFrameRate = _availableRefreshRates[refreshRateIndex];
+        int targetFrameRate = _availableRefreshRates[refreshRateIndex];
+        Application.targetFrameRate = Application.isConsolePlatform
+            ? Mathf.Min(targetFrameRate, ConsoleTargetFrameRate)
+            : targetFrameRate;
+
         PlayerPrefs.SetInt(RefreshRatePreferenceKey, refreshRateIndex);
     }
 
     public void SetResolution(int resolutionIndex)
     {
+        if (Application.isConsolePlatform)
+            return;
+
         if (_availableResolutions == null || resolutionIndex < 0 || resolutionIndex >= _availableResolutions.Length)
             return;
 
@@ -55,6 +71,9 @@ public class SettingsManager : Singleton<SettingsManager>
 
     public void SetScreenMode(int screenModeIndex)
     {
+        if (Application.isConsolePlatform)
+            return;
+
         switch (screenModeIndex)
         {
             case 0:
@@ -112,7 +131,7 @@ public class SettingsManager : Singleton<SettingsManager>
 
     private void PopulateResolutionDropdown()
     {
-        if (_resolutionDropdown == null)
+        if (_resolutionDropdown == null || Application.isConsolePlatform)
             return;
 
         _availableResolutions = Screen.resolutions;

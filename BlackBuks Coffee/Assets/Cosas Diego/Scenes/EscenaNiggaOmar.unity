@@ -524,8 +524,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 1, y: 1, z: 1}
-  m_Center: {x: 0, y: 0, z: 0}
+  m_Size: {x: 1.4900286, y: 1, z: 1}
+  m_Center: {x: -0.24501432, y: 0, z: 0}
 --- !u!23 &35822990
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3721,7 +3721,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6c1a8be515ecf5d4ba0be55854ef750b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _customerPrefab: {fileID: 8892642431181345369, guid: 2ba9d596164324c46bda16127f9161b3, type: 3}
+  _customerPrefab: {fileID: 3356865531668834548, guid: 2ba9d596164324c46bda16127f9161b3, type: 3}
   _customerSpawnPoint: {fileID: 474501964}
   _registerPoint: {fileID: 1897285737}
   _exitPoint: {fileID: 1750320611}
@@ -3753,6 +3753,7 @@ MonoBehaviour:
       secondsBetweenSpawns: 1
   _secondsBetweenWaves: 3
   _spawnTimeJitterRatio: 0.2
+  _customerPoolPrewarmCount: 6
 --- !u!4 &214910494
 Transform:
   m_ObjectHideFlags: 0
@@ -28252,7 +28253,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b7c3733c139abbc4fa0a6ef0e2359e7b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _tutorialCustomerPrefab: {fileID: 8892642431181345369, guid: 2ba9d596164324c46bda16127f9161b3, type: 3}
+  _tutorialCustomerPrefab: {fileID: 3356865531668834548, guid: 2ba9d596164324c46bda16127f9161b3, type: 3}
   _customerSpawnPoint: {fileID: 474501964}
   _registerPoint: {fileID: 1703038066}
   _exitPoint: {fileID: 1750320611}

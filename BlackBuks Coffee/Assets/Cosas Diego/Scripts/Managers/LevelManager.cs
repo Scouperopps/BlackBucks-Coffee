@@ -1,42 +1,41 @@
-using UnityEngine;
-
 public class LevelManager : Singleton<LevelManager>
 {
-    private const int AlwaysUnlockedLevelIndex = 1;
+    private const int AlwaysUnlockedLevelNumber = 1;
 
-    private int _selectedLevelIndex;
+    private int _selectedLevelIndex = AlwaysUnlockedLevelNumber;
 
     public int SelectedLevelIndex => _selectedLevelIndex;
 
     protected override bool PersistAcrossScenes => true;
 
-    public bool IsLevelUnlocked(int levelIndex)
+    public bool IsLevelUnlocked(int levelNumber)
     {
         if (SaveSystem.CurrentData == null)
         {
             SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
         }
 
-        if (levelIndex <= AlwaysUnlockedLevelIndex)
+        if (levelNumber <= AlwaysUnlockedLevelNumber)
             return true;
 
-        return levelIndex <= SaveSystem.CurrentData.highestUnlockedLevel;
+        return levelNumber <= SaveSystem.CurrentData.highestUnlockedLevel;
     }
 
-    public void SelectAndStartLevel(int levelIndex)
+    public void SelectAndStartLevel(int levelNumber)
     {
-        if (!IsLevelUnlocked(levelIndex))
+        if (!IsLevelUnlocked(levelNumber))
         {
-            Debug.LogWarning($"[LevelManager] Level {levelIndex} is locked.");
+            GameLog.Warning($"[LevelManager] Level {levelNumber} is locked.");
             return;
         }
 
-        _selectedLevelIndex = levelIndex;
+        _selectedLevelIndex = levelNumber;
+        LevelSelectionState.SelectedLevelNumber = levelNumber;
 
         if (WaveManager.Instance != null)
         {
             WaveManager.Instance.ResetLevelState();
-            WaveManager.Instance.StartLevel(_selectedLevelIndex);
+            WaveManager.Instance.StartLevel(levelNumber);
         }
 
         if (GameManager.Instance != null)

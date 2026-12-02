@@ -15,17 +15,33 @@ public class CustomerOrderDisplay : MonoBehaviour
     [SerializeField] private TextMeshProUGUI _customerNameText;
     [SerializeField] private GameObject[] _starIcons;
 
+    private readonly List<GameObject> _activeIcons = new List<GameObject>(4);
+    private readonly Stack<GameObject> _inactiveIcons = new Stack<GameObject>(4);
+
+    private bool _isNameInitiallyActive;
+    private int _displayedStarCount = -1;
+
+    private void Awake()
+    {
+        if (_customerNameText != null)
+        {
+            _isNameInitiallyActive = _customerNameText.gameObject.activeSelf;
+        }
+
+        DestroyPlaceholderIcons();
+    }
+
     public void ShowOrder(IReadOnlyList<SphereColor> order)
     {
-        ClearOrder();
+        ReleaseActiveIcons();
 
-        foreach (SphereColor color in order)
+        for (int i = 0; i < order.Count; i++)
         {
-            GameObject iconObject = Instantiate(_colorIconPrefab, _orderContainer);
+            GameObject iconObject = AcquireIcon();
             Image iconImage = iconObject.GetComponent<Image>();
 
             iconImage.color = Color.white;
-            iconImage.sprite = GetSpriteForColor(color);
+            iconImage.sprite = GetSpriteForColor(order[i]);
         }
     }
 
@@ -38,12 +54,29 @@ public class CustomerOrderDisplay : MonoBehaviour
         _customerNameText.gameObject.SetActive(true);
     }
 
+    public void ResetDisplay()
+    {
+        ReleaseActiveIcons();
+
+        if (_customerNameText != null)
+        {
+            _customerNameText.gameObject.SetActive(_isNameInitiallyActive);
+        }
+
+        _displayedStarCount = -1;
+    }
+
     public void UpdateStarIcons(float satisfactionScore)
     {
         if (_starIcons == null)
             return;
 
         int activeStarCount = CalculateActiveStarCount(satisfactionScore);
+
+        if (activeStarCount == _displayedStarCount)
+            return;
+
+        _displayedStarCount = activeStarCount;
 
         for (int i = 0; i < _starIcons.Length; i++)
         {
@@ -54,7 +87,7 @@ public class CustomerOrderDisplay : MonoBehaviour
         }
     }
 
-    private void ClearOrder()
+    private void DestroyPlaceholderIcons()
     {
         if (_orderContainer == null)
             return;
@@ -65,13 +98,36 @@ public class CustomerOrderDisplay : MonoBehaviour
         }
     }
 
+    private GameObject AcquireIcon()
+    {
+        GameObject icon = _inactiveIcons.Count > 0
+            ? _inactiveIcons.Pop()
+            : Instantiate(_colorIconPrefab, _orderContainer);
+
+        icon.SetActive(true);
+        _activeIcons.Add(icon);
+
+        return icon;
+    }
+
+    private void ReleaseActiveIcons()
+    {
+        for (int i = 0; i < _activeIcons.Count; i++)
+        {
+            _activeIcons[i].SetActive(false);
+            _inactiveIcons.Push(_activeIcons[i]);
+        }
+
+        _activeIcons.Clear();
+    }
+
     private int CalculateActiveStarCount(float satisfactionScore)
     {
         int activeStarCount = 1;
 
-        foreach (float threshold in StarScoreThresholds)
+        for (int i = 0; i < StarScoreThresholds.Length; i++)
         {
-            if (satisfactionScore >= threshold)
+            if (satisfactionScore >= StarScoreThresholds[i])
             {
                 activeStarCount++;
             }

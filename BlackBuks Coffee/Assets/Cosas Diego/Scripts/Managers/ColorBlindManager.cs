@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 using UnityEngine.Serialization;
@@ -12,6 +13,10 @@ public class ColorblindManager : Singleton<ColorblindManager>
     [SerializeField] private Material _colorblindMaterial;
     [FormerlySerializedAs("modeDropdown")]
     [SerializeField] private TMP_Dropdown _modeDropdown;
+
+    public int CurrentMode { get; private set; }
+
+    public event Action<int> OnModeChanged;
 
     protected override bool PersistAcrossScenes => true;
 
@@ -30,8 +35,6 @@ public class ColorblindManager : Singleton<ColorblindManager>
 
     public void SetColorblindMode(int modeIndex)
     {
-        Debug.Log($"[ColorblindManager] Changing mode to: {modeIndex}");
-
         if (_colorblindMaterial != null)
         {
             _colorblindMaterial.SetInt(ShaderTypePropertyName, modeIndex);
@@ -41,7 +44,18 @@ public class ColorblindManager : Singleton<ColorblindManager>
             Debug.LogError("[ColorblindManager] The colorblindMaterial reference is missing in the Inspector.");
         }
 
-        PlayerPrefs.SetInt(ModePreferenceKey, modeIndex);
-        PlayerPrefs.Save();
+        bool hasModeChanged = CurrentMode != modeIndex;
+        CurrentMode = modeIndex;
+
+        if (PlayerPrefs.GetInt(ModePreferenceKey, 0) != modeIndex)
+        {
+            PlayerPrefs.SetInt(ModePreferenceKey, modeIndex);
+            PlayerPrefs.Save();
+        }
+
+        if (hasModeChanged)
+        {
+            OnModeChanged?.Invoke(modeIndex);
+        }
     }
 }
