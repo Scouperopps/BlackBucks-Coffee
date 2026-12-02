@@ -1,35 +1,24 @@
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-public class GameManager : MonoBehaviour
+public class GameManager : Singleton<GameManager>
 {
-    private static GameManager _instance;
-    public static GameManager Instance => _instance;
+    private const KeyCode GamepadStartButton = KeyCode.JoystickButton7;
+    private const KeyCode GamepadBackButton = KeyCode.JoystickButton1;
 
     private GameState _currentState;
-    private GameState _originState = GameState.MainMenu;
+    private GameState _returnState = GameState.MainMenu;
 
     public GameState CurrentState => _currentState;
     public bool IsPlaying => _currentState == GameState.Playing;
+    public bool IsGameplayActive => IsPlaying || _currentState == GameState.Tutorial;
 
-    private void Awake()
-    {
-        if (_instance == null)
-        {
-            _instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
+    protected override bool PersistAcrossScenes => true;
 
     private void Start()
     {
-        int activeSlot = PlayerPrefs.GetInt("ActiveSlot", 1);
-        SaveSystem.LoadSlot(activeSlot);
-
+        SaveSystem.LoadPreferredSlot();
         SetGameState(GameState.MainMenu);
 
         if (ReputationManager.Instance != null)
@@ -38,76 +27,87 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    private void OnDestroy()
+    protected override void OnDestroy()
     {
         if (ReputationManager.Instance != null)
         {
             ReputationManager.Instance.OnReputationDepleted -= HandleReputationDepleted;
         }
+
+        base.OnDestroy();
     }
 
     private void Update()
     {
-        HandlePauseInput();
+        HandleMenuInput();
     }
 
-    private void HandlePauseInput()
+    private void HandleMenuInput()
     {
-        bool startPressed = Input.GetKeyDown(KeyCode.JoystickButton7);
-        bool backPressed = Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.JoystickButton1);
+        bool isStartPressed = Input.GetKeyDown(GamepadStartButton);
+        bool isEscapePressed = Input.GetKeyDown(KeyCode.Escape);
+        bool isBackPressed = isEscapePressed || Input.GetKeyDown(GamepadBackButton);
 
-        if (!startPressed && !backPressed)
+        if (!isStartPressed && !isBackPressed)
             return;
 
-        // Evitar pausar o retroceder si se está interactuando con las entregas o se acaba de cerrar en este frame
-        if (DeliveryOrderUI.IsOpen || DeliveryOrderUI.LastFrameClosed == Time.frameCount)
+        if (DeliveryOrderUI.IsOpen || DeliveryOrderUI.LastClosedFrame == Time.frameCount)
             return;
 
         if (_currentState == GameState.Playing)
         {
-            // En partida, tanto Escape como Start abren la pausa (B no pausa el juego)
-            if (Input.GetKeyDown(KeyCode.Escape) || startPressed)
+            if (isEscapePressed || isStartPressed)
             {
                 PauseGame();
             }
         }
         else if (_currentState == GameState.Paused)
         {
-            // En pausa, Start, B o Escape reanudan la partida
             ResumeGame();
         }
-        else if (backPressed)
+        else if (isBackPressed)
         {
-            // En cualquier submenú, Escape o B regresan al estado anterior
-            if (_currentState == GameState.SaveMenu)
-            {
+            CloseCurrentMenu();
+        }
+    }
+
+    private void CloseCurrentMenu()
+    {
+        switch (_currentState)
+        {
+            case GameState.SaveMenu:
                 CloseSaveMenu();
-            }
-            else if (_currentState == GameState.Settings)
-            {
+                break;
+            case GameState.Settings:
                 CloseSettings();
-            }
-            else if (_currentState == GameState.Tutorial)
-            {
+                break;
+            case GameState.Tutorial:
                 CloseTutorial();
-            }
-            else if (_currentState == GameState.LevelSelection)
-            {
+                break;
+            case GameState.LevelSelection:
                 CloseLevelSelection();
-            }
-            else
-            {
+                break;
+            default:
                 CloseAdditionalPanels();
-            }
+                break;
         }
     }
 
     public void SetGameState(GameState newState)
     {
         _currentState = newState;
+
         if (UIManager.Instance != null)
         {
-            UIManager.Instance.DisplayPanelByState(_currentState);
+            UIManager.Instance.DisplayPanelsForState(_currentState);
+        }
+    }
+
+    private void RememberReturnState(params GameState[] rememberableStates)
+    {
+        if (Array.IndexOf(rememberableStates, _currentState) >= 0)
+        {
+            _returnState = _currentState;
         }
     }
 
@@ -115,63 +115,68 @@ public class GameManager : MonoBehaviour
     public void PauseGame() => SetGameState(GameState.Paused);
     public void ResumeGame() => SetGameState(GameState.Playing);
 
-    // --- MENÚ DE GUARDADO ---
     public void OpenSaveMenu()
     {
-        if (_currentState == GameState.MainMenu)
-            _originState = _currentState;
+        RememberReturnState(GameState.MainMenu);
         SetGameState(GameState.SaveMenu);
     }
 
-    public void CloseSaveMenu() => SetGameState(_originState);
+    public void CloseSaveMenu() => SetGameState(_returnState);
 
-    // --- SELECCIÓN DE NIVEL, AJUSTES Y TUTORIAL ---
     public void OpenLevelSelection()
     {
-        if (_currentState == GameState.MainMenu || _currentState == GameState.Paused || _currentState == GameState.SaveMenu)
-            _originState = _currentState;
+        RememberReturnState(GameState.MainMenu, GameState.Paused, GameState.SaveMenu);
         SetGameState(GameState.LevelSelection);
     }
 
-    public void CloseLevelSelection() => SetGameState(_originState);
+    public void CloseLevelSelection() => SetGameState(_returnState);
 
     public void OpenSettings()
     {
-        if (_currentState == GameState.MainMenu || _currentState == GameState.Paused || _currentState == GameState.LevelSelection || _currentState == GameState.SaveMenu)
-            _originState = _currentState;
+        RememberReturnState(GameState.MainMenu, GameState.Paused, GameState.LevelSelection, GameState.SaveMenu);
         SetGameState(GameState.Settings);
     }
 
-    public void CloseSettings() => SetGameState(_originState);
+    public void CloseSettings() => SetGameState(_returnState);
 
     public void OpenTutorial()
     {
-        if (_currentState == GameState.MainMenu || _currentState == GameState.Paused || _currentState == GameState.LevelSelection || _currentState == GameState.SaveMenu)
-            _originState = _currentState;
+        RememberReturnState(GameState.MainMenu, GameState.Paused, GameState.LevelSelection, GameState.SaveMenu);
         SetGameState(GameState.Tutorial);
     }
 
-    public void CloseTutorial() => SetGameState(_originState);
+    public void CloseTutorial() => SetGameState(_returnState);
 
-    // --- LOGROS Y CRÉDITOS ---
     public void OpenAchievements()
     {
-        if (UIManager.Instance != null) UIManager.Instance.ShowAchievementsPanel(true);
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.SetAchievementsPanelActive(true);
+        }
     }
 
     public void CloseAchievements()
     {
-        if (UIManager.Instance != null) UIManager.Instance.ShowAchievementsPanel(false);
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.SetAchievementsPanelActive(false);
+        }
     }
 
     public void OpenCredits()
     {
-        if (UIManager.Instance != null) UIManager.Instance.ShowCreditsPanel(true);
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.SetCreditsPanelActive(true);
+        }
     }
 
     public void CloseCredits()
     {
-        if (UIManager.Instance != null) UIManager.Instance.ShowCreditsPanel(false);
+        if (UIManager.Instance != null)
+        {
+            UIManager.Instance.SetCreditsPanelActive(false);
+        }
     }
 
     private void CloseAdditionalPanels()
@@ -180,19 +185,19 @@ public class GameManager : MonoBehaviour
         CloseCredits();
     }
 
-    // --- VICTORIA, DERROTA Y REINICIO ---
     public void TriggerVictory()
     {
         SetGameState(GameState.Victory);
 
-        if (LevelManager.Instance != null)
-        {
-            SaveSystem.UnlockNextLevel(LevelManager.Instance.SelectedLevelIndex);
+        if (LevelManager.Instance == null)
+            return;
 
-            if (AchievementManager.Instance != null)
-            {
-                AchievementManager.Instance.CheckLevelAchievements(LevelManager.Instance.SelectedLevelIndex);
-            }
+        int completedLevelIndex = LevelManager.Instance.SelectedLevelIndex;
+        SaveSystem.UnlockNextLevel(completedLevelIndex);
+
+        if (AchievementManager.Instance != null)
+        {
+            AchievementManager.Instance.CheckLevelAchievements(completedLevelIndex);
         }
     }
 
@@ -200,8 +205,14 @@ public class GameManager : MonoBehaviour
 
     public void EndGame(bool isVictory)
     {
-        if (isVictory) TriggerVictory();
-        else TriggerDefeat();
+        if (isVictory)
+        {
+            TriggerVictory();
+        }
+        else
+        {
+            TriggerDefeat();
+        }
     }
 
     private void HandleReputationDepleted() => TriggerDefeat();
@@ -209,12 +220,17 @@ public class GameManager : MonoBehaviour
     public void RestartGame()
     {
         SetGameState(GameState.Playing);
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        ReloadActiveScene();
     }
 
     public void ReturnToMainMenu()
     {
         SetGameState(GameState.MainMenu);
+        ReloadActiveScene();
+    }
+
+    private void ReloadActiveScene()
+    {
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 

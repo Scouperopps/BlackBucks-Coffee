@@ -3,103 +3,105 @@ using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using UnityEngine;
 
-public class LocalizationManager : MonoBehaviour
+public class LocalizationManager : Singleton<LocalizationManager>
 {
-    public static LocalizationManager Instance { get; private set; }
+    private const string TranslationsResourceName = "localization";
+    private const string CsvSplitPattern = ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)";
 
     private Language _currentLanguage = Language.Spanish;
-    private readonly Dictionary<string, Dictionary<Language, string>> _textTable = new Dictionary<string, Dictionary<Language, string>>();
+    private readonly Dictionary<string, Dictionary<Language, string>> _translationsByKey =
+        new Dictionary<string, Dictionary<Language, string>>();
 
     public Language CurrentLanguage => _currentLanguage;
+
     public event Action OnLanguageChanged;
 
-    private void Awake()
+    protected override void OnSingletonAwake()
     {
-        if (Instance == null)
-        {
-            Instance = this;
-            LoadTranslationsFromCSV();
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
+        LoadTranslationsFromCsv();
     }
 
     public void SetLanguage(Language language)
     {
-        if (_currentLanguage == language) return;
+        if (_currentLanguage == language)
+            return;
+
         _currentLanguage = language;
         OnLanguageChanged?.Invoke();
     }
 
-    public void SetLanguageByIndex(int index)
+    public void SetLanguageByIndex(int languageIndex)
     {
-        if (Enum.IsDefined(typeof(Language), index))
+        if (Enum.IsDefined(typeof(Language), languageIndex))
         {
-            SetLanguage((Language)index);
+            SetLanguage((Language)languageIndex);
         }
     }
 
-    public string GetText(string key)
+    public string GetLocalizedText(string key)
     {
-        if (_textTable.TryGetValue(key, out var translations))
+        if (_translationsByKey.TryGetValue(key, out Dictionary<Language, string> translations) &&
+            translations.TryGetValue(_currentLanguage, out string localizedText))
         {
-            if (translations.TryGetValue(_currentLanguage, out var localizedText))
-            {
-                return localizedText;
-            }
+            return localizedText;
         }
+
         return key;
     }
 
-    private void LoadTranslationsFromCSV()
+    private void LoadTranslationsFromCsv()
     {
-        TextAsset csvFile = Resources.Load<TextAsset>("localization");
+        TextAsset csvFile = Resources.Load<TextAsset>(TranslationsResourceName);
+
         if (csvFile == null)
         {
-            Debug.LogError("No se encontró el archivo localization.csv en Resources!");
+            Debug.LogError("The localization.csv file was not found in Resources.");
             return;
         }
 
         string[] lines = csvFile.text.Split('\n');
-        if (lines.Length <= 1) return;
 
-        // Separación por comas respetando textos encerrados entre comillas
-        string[] headers = ParseCSVLine(lines[0]);
+        if (lines.Length <= 1)
+            return;
 
-        for (int i = 1; i < lines.Length; i++)
+        string[] headers = SplitCsvLine(lines[0]);
+
+        for (int lineIndex = 1; lineIndex < lines.Length; lineIndex++)
         {
-            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+            if (string.IsNullOrWhiteSpace(lines[lineIndex]))
+                continue;
 
-            string[] row = ParseCSVLine(lines[i]);
-            if (row.Length == 0) continue;
+            string[] columns = SplitCsvLine(lines[lineIndex]);
 
-            string key = row[0];
+            if (columns.Length == 0)
+                continue;
 
-            if (!_textTable.ContainsKey(key))
+            string key = columns[0];
+
+            if (!_translationsByKey.ContainsKey(key))
             {
-                _textTable[key] = new Dictionary<Language, string>();
+                _translationsByKey[key] = new Dictionary<Language, string>();
             }
 
-            for (int j = 1; j < row.Length && j < headers.Length; j++)
+            for (int columnIndex = 1; columnIndex < columns.Length && columnIndex < headers.Length; columnIndex++)
             {
-                if (Enum.TryParse<Language>(headers[j], true, out Language lang))
+                if (Enum.TryParse(headers[columnIndex], true, out Language language))
                 {
-                    _textTable[key][lang] = row[j];
+                    _translationsByKey[key][language] = columns[columnIndex];
                 }
             }
         }
     }
 
-    // Método auxiliar para dividir comas sin romper frases con texto entre comillas
-    private string[] ParseCSVLine(string line)
+    private string[] SplitCsvLine(string line)
     {
-        string[] fields = Regex.Split(line.Trim(), ",(?=(?:[^\"]*\"[^\"]*\")*[^\"]*$)");
+        string[] fields = Regex.Split(line.Trim(), CsvSplitPattern);
+
         for (int i = 0; i < fields.Length; i++)
         {
             fields[i] = fields[i].Trim(' ', '"', '\r');
         }
+
         return fields;
     }
 }

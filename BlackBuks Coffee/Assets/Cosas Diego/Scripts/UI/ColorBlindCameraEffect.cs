@@ -1,18 +1,22 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 [ExecuteInEditMode]
 public class ColorblindCameraEffect : MonoBehaviour
 {
-    [SerializeField] private Material colorblindMaterial;
+    private const string ShaderModePropertyName = "_Mode";
+
+    [FormerlySerializedAs("colorblindMaterial")]
+    [SerializeField] private Material _colorblindMaterial;
 
     private void OnRenderImage(RenderTexture source, RenderTexture destination)
     {
-        int mode = PlayerPrefs.GetInt("ColorblindMode", 0);
+        int colorblindMode = PlayerPrefs.GetInt(ColorblindManager.ModePreferenceKey, 0);
 
-        if (colorblindMaterial != null && mode > 0)
+        if (_colorblindMaterial != null && colorblindMode > 0)
         {
-            colorblindMaterial.SetInt("_Mode", mode);
-            Graphics.Blit(source, destination, colorblindMaterial);
+            _colorblindMaterial.SetInt(ShaderModePropertyName, colorblindMode);
+            Graphics.Blit(source, destination, _colorblindMaterial);
         }
         else
         {

@@ -1,18 +1,28 @@
-[System.Serializable]
+using System;
+using System.Collections.Generic;
+
+[Serializable]
 public class SaveData
 {
+    private const string DateFormat = "yyyy-MM-dd HH:mm";
+
     public int slotId = 1;
     public int highestUnlockedLevel = 1;
-    public System.Collections.Generic.List<string> unlockedAchievements = new System.Collections.Generic.List<string>();
+    public List<string> unlockedAchievements = new List<string>();
     public int colorblindMode = 0;
-    public string lastSavedDate; // <-- Debe estar presente aquí
+    public string lastSavedDate;
 
-    public SaveData(int slot)
+    public SaveData(int slotNumber)
     {
-        slotId = slot;
+        slotId = slotNumber;
         highestUnlockedLevel = 1;
-        unlockedAchievements = new System.Collections.Generic.List<string>();
+        unlockedAchievements = new List<string>();
         colorblindMode = 0;
-        lastSavedDate = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        UpdateLastSavedDate();
+    }
+
+    public void UpdateLastSavedDate()
+    {
+        lastSavedDate = DateTime.Now.ToString(DateFormat);
     }
 }

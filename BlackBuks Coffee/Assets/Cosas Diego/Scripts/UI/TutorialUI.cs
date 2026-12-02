@@ -1,9 +1,39 @@
+using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class TutorialUI : MonoBehaviour
 {
+    private static readonly Dictionary<TutorialStep, (string LocalizationKey, string FallbackText)> StepInstructions =
+        new Dictionary<TutorialStep, (string, string)>
+        {
+            {
+                TutorialStep.Welcome,
+                ("btn_tutorial_welcome", "Welcome to BlackBuks Coffee! Press Continue to learn how to run the cafe.")
+            },
+            {
+                TutorialStep.MoveToRegister,
+                ("btn_tutorial_move", "Use WASD or the Arrow keys to walk to the cash register on the central counter.")
+            },
+            {
+                TutorialStep.TakeOrder,
+                ("btn_tutorial_order", "Stand in front of the cash register and press E to interact with the customer and take their order.")
+            },
+            {
+                TutorialStep.PrepareCoffee,
+                ("btn_tutorial_prepare", "Pick up the order items with E: cups on the central counter, or blue glasses and muffins on the left bar.")
+            },
+            {
+                TutorialStep.ServeCustomer,
+                ("btn_tutorial_serve", "Go to the delivery area on the counter, press E to type the customer name and deliver their order.")
+            },
+            {
+                TutorialStep.Completed,
+                ("btn_tutorial_complete", "Great job! You have mastered the basics of BlackBuks Coffee.")
+            }
+        };
+
     [SerializeField] private TextMeshProUGUI _instructionText;
     [SerializeField] private Button _nextButton;
     [SerializeField] private Button _skipButton;
@@ -19,13 +49,13 @@ public class TutorialUI : MonoBehaviour
         if (_nextButton != null)
         {
             _nextButton.onClick.RemoveAllListeners();
-            _nextButton.onClick.AddListener(OnNextButtonClicked);
+            _nextButton.onClick.AddListener(HandleNextButtonClicked);
         }
 
         if (_skipButton != null)
         {
             _skipButton.onClick.RemoveAllListeners();
-            _skipButton.onClick.AddListener(OnSkipButtonClicked);
+            _skipButton.onClick.AddListener(HandleSkipButtonClicked);
         }
     }
 
@@ -41,53 +71,27 @@ public class TutorialUI : MonoBehaviour
     {
         if (_nextButton != null)
         {
-            bool showNext = currentStep == TutorialStep.Welcome || currentStep == TutorialStep.Completed;
-            _nextButton.gameObject.SetActive(showNext);
+            bool shouldShowNextButton = currentStep == TutorialStep.Welcome || currentStep == TutorialStep.Completed;
+            _nextButton.gameObject.SetActive(shouldShowNextButton);
         }
 
-        switch (currentStep)
+        if (StepInstructions.TryGetValue(currentStep, out var instruction))
         {
-            case TutorialStep.Welcome:
-                SetInstruction("btn_tutorial_welcome", "¡Bienvenido a BlackBuks Coffee! Presiona Continuar para aprender cómo atender la cafetería.");
-                break;
-
-            case TutorialStep.MoveToRegister:
-                SetInstruction("btn_tutorial_move", "Usa WASD o las Flechas para acercarte a la caja registradora en el mostrador central.");
-                break;
-
-            case TutorialStep.TakeOrder:
-                SetInstruction("btn_tutorial_order", "Párate frente a la caja registradora y presiona E para interactuar con el cliente y tomar su orden.");
-                break;
-
-            case TutorialStep.PrepareCoffee:
-                SetInstruction("btn_tutorial_prepare", "Toma los productos del pedido con E: las tazas en el mostrador central, o los vasos azules y los muffins en la barra izquierda.");
-                break;
-
-            case TutorialStep.ServeCustomer:
-                SetInstruction("btn_tutorial_serve", "Acércate al área de entregas en el mostrador, presiona E para escribir el nombre del cliente y entrega su pedido.");
-                break;
-
-            case TutorialStep.Completed:
-                SetInstruction("btn_tutorial_complete", "¡Excelente trabajo! Ya dominas lo básico de BlackBuks Coffee.");
-                break;
+            ShowInstruction(instruction.LocalizationKey, instruction.FallbackText);
         }
     }
 
-    private void SetInstruction(string localizationKey, string fallbackText)
+    private void ShowInstruction(string localizationKey, string fallbackText)
     {
-        if (_instructionText == null) return;
+        if (_instructionText == null)
+            return;
 
-        if (LocalizationManager.Instance != null)
-        {
-            _instructionText.text = LocalizationManager.Instance.GetText(localizationKey);
-        }
-        else
-        {
-            _instructionText.text = fallbackText;
-        }
+        _instructionText.text = LocalizationManager.Instance != null
+            ? LocalizationManager.Instance.GetLocalizedText(localizationKey)
+            : fallbackText;
     }
 
-    private void OnNextButtonClicked()
+    private void HandleNextButtonClicked()
     {
         if (TutorialManager.Instance != null)
         {
@@ -95,7 +99,7 @@ public class TutorialUI : MonoBehaviour
         }
     }
 
-    private void OnSkipButtonClicked()
+    private void HandleSkipButtonClicked()
     {
         if (TutorialManager.Instance != null)
         {

@@ -1,52 +1,76 @@
-using UnityEngine;
-using UnityEngine.UI;
 using TMPro;
+using UnityEngine;
+using UnityEngine.Serialization;
+using UnityEngine.UI;
 
 public class AchievementUI : MonoBehaviour
 {
-    [SerializeField] private Transform container;
-    [SerializeField] private GameObject achievementItemPrefab;
+    private const string TitleChildName = "Title";
+    private const string DescriptionChildName = "Description";
+    private const string IconChildName = "Icon";
+    private const string CheckmarkChildName = "Checkmark";
+    private const float LockedAchievementAlpha = 0.4f;
+
+    [FormerlySerializedAs("container")]
+    [SerializeField] private Transform _container;
+    [FormerlySerializedAs("achievementItemPrefab")]
+    [SerializeField] private GameObject _achievementItemPrefab;
 
     private void OnEnable()
     {
-        RefreshUI();
+        RefreshAchievementList();
     }
 
-    public void RefreshUI()
+    public void RefreshAchievementList()
     {
-        foreach (Transform child in container)
+        foreach (Transform child in _container)
         {
             Destroy(child.gameObject);
         }
 
-        if (AchievementManager.Instance == null) return;
+        if (AchievementManager.Instance == null)
+            return;
 
-        foreach (var achievement in AchievementManager.Instance.Achievements)
+        foreach (AchievementData achievement in AchievementManager.Instance.Achievements)
         {
-            GameObject item = Instantiate(achievementItemPrefab, container);
-            bool unlocked = AchievementManager.Instance.IsAchievementUnlocked(achievement.id);
+            GameObject item = Instantiate(_achievementItemPrefab, _container);
+            bool isUnlocked = AchievementManager.Instance.IsAchievementUnlocked(achievement.id);
 
-            TMP_Text titleText = item.transform.Find("Title")?.GetComponent<TMP_Text>();
-            TMP_Text descText = item.transform.Find("Description")?.GetComponent<TMP_Text>();
-            Image iconImage = item.transform.Find("Icon")?.GetComponent<Image>();
-            Transform checkmark = item.transform.Find("Checkmark");
-            CanvasGroup canvasGroup = item.GetComponent<CanvasGroup>();
+            FillAchievementItem(item, achievement, isUnlocked);
+        }
+    }
 
-            if (titleText != null)
-                titleText.text = LocalizationManager.Instance.GetText(achievement.titleKey);
+    private void FillAchievementItem(GameObject item, AchievementData achievement, bool isUnlocked)
+    {
+        TMP_Text titleText = item.transform.Find(TitleChildName)?.GetComponent<TMP_Text>();
+        TMP_Text descriptionText = item.transform.Find(DescriptionChildName)?.GetComponent<TMP_Text>();
+        Image iconImage = item.transform.Find(IconChildName)?.GetComponent<Image>();
+        Transform checkmark = item.transform.Find(CheckmarkChildName);
+        CanvasGroup canvasGroup = item.GetComponent<CanvasGroup>();
 
-            if (descText != null)
-                descText.text = LocalizationManager.Instance.GetText(achievement.descriptionKey);
+        if (titleText != null)
+        {
+            titleText.text = LocalizationManager.Instance.GetLocalizedText(achievement.titleKey);
+        }
 
-            if (iconImage != null && achievement.icon != null)
-                iconImage.sprite = achievement.icon;
+        if (descriptionText != null)
+        {
+            descriptionText.text = LocalizationManager.Instance.GetLocalizedText(achievement.descriptionKey);
+        }
 
-            // Activa o desactiva la palomita según si ya se consiguió el logro
-            if (checkmark != null)
-                checkmark.gameObject.SetActive(unlocked);
+        if (iconImage != null && achievement.icon != null)
+        {
+            iconImage.sprite = achievement.icon;
+        }
 
-            if (canvasGroup != null)
-                canvasGroup.alpha = unlocked ? 1f : 0.4f;
+        if (checkmark != null)
+        {
+            checkmark.gameObject.SetActive(isUnlocked);
+        }
+
+        if (canvasGroup != null)
+        {
+            canvasGroup.alpha = isUnlocked ? 1f : LockedAchievementAlpha;
         }
     }
 }

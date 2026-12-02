@@ -1,33 +1,32 @@
 using System.Collections;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
 public class AchievementNotificationUI : MonoBehaviour
 {
-    [Header("Referencias UI")]
+    private const string HeaderLocalizationKey = "btn_achievements";
+
     [SerializeField] private CanvasGroup _canvasGroup;
     [SerializeField] private Image _iconImage;
     [SerializeField] private TMP_Text _headerText;
     [SerializeField] private TMP_Text _titleText;
     [SerializeField] private TMP_Text _descriptionText;
-
-    [Header("Tiempos (segundos)")]
     [SerializeField] private float _fadeDuration = 0.3f;
     [SerializeField] private float _displayDuration = 3.5f;
 
     private readonly Queue<AchievementData> _notificationQueue = new Queue<AchievementData>();
-    private bool _isShowing = false;
+    private bool _isShowingNotification;
 
     private void Awake()
     {
-        if (_canvasGroup != null)
-        {
-            _canvasGroup.alpha = 0f;
-            _canvasGroup.blocksRaycasts = false;
-            _canvasGroup.interactable = false;
-        }
+        if (_canvasGroup == null)
+            return;
+
+        _canvasGroup.alpha = 0f;
+        _canvasGroup.blocksRaycasts = false;
+        _canvasGroup.interactable = false;
     }
 
     private void Start()
@@ -50,64 +49,69 @@ public class AchievementNotificationUI : MonoBehaviour
     {
         _notificationQueue.Enqueue(achievement);
 
-        if (!_isShowing)
+        if (!_isShowingNotification)
         {
-            StartCoroutine(ProcessQueueRoutine());
+            StartCoroutine(ProcessNotificationQueueRoutine());
         }
     }
 
-    private IEnumerator ProcessQueueRoutine()
+    private IEnumerator ProcessNotificationQueueRoutine()
     {
-        _isShowing = true;
+        _isShowingNotification = true;
 
         while (_notificationQueue.Count > 0)
         {
-            AchievementData data = _notificationQueue.Dequeue();
-            SetupContent(data);
+            AchievementData achievement = _notificationQueue.Dequeue();
+            ApplyAchievementContent(achievement);
 
-            // Fade In
-            yield return FadeRoutine(0f, 1f);
-
-            // Tiempo visible (ignora Time.timeScale = 0 al terminar nivel)
+            yield return FadeCanvasGroupRoutine(0f, 1f);
             yield return new WaitForSecondsRealtime(_displayDuration);
-
-            // Fade Out
-            yield return FadeRoutine(1f, 0f);
+            yield return FadeCanvasGroupRoutine(1f, 0f);
         }
 
-        _isShowing = false;
+        _isShowingNotification = false;
     }
 
-    private void SetupContent(AchievementData data)
+    private void ApplyAchievementContent(AchievementData achievement)
     {
-        if (_iconImage != null && data.icon != null)
-            _iconImage.sprite = data.icon;
-
-        if (LocalizationManager.Instance != null)
+        if (_iconImage != null && achievement.icon != null)
         {
-            // Reutiliza "btn_achievements" ("LOGROS" / "ACHIEVEMENTS") que ya está en tu CSV
-            if (_headerText != null)
-                _headerText.text = LocalizationManager.Instance.GetText("btn_achievements");
+            _iconImage.sprite = achievement.icon;
+        }
 
-            if (_titleText != null)
-                _titleText.text = LocalizationManager.Instance.GetText(data.titleKey);
+        if (LocalizationManager.Instance == null)
+            return;
 
-            if (_descriptionText != null)
-                _descriptionText.text = LocalizationManager.Instance.GetText(data.descriptionKey);
+        if (_headerText != null)
+        {
+            _headerText.text = LocalizationManager.Instance.GetLocalizedText(HeaderLocalizationKey);
+        }
+
+        if (_titleText != null)
+        {
+            _titleText.text = LocalizationManager.Instance.GetLocalizedText(achievement.titleKey);
+        }
+
+        if (_descriptionText != null)
+        {
+            _descriptionText.text = LocalizationManager.Instance.GetLocalizedText(achievement.descriptionKey);
         }
     }
 
-    private IEnumerator FadeRoutine(float startAlpha, float endAlpha)
+    private IEnumerator FadeCanvasGroupRoutine(float startAlpha, float endAlpha)
     {
-        if (_canvasGroup == null) yield break;
+        if (_canvasGroup == null)
+            yield break;
 
-        float elapsed = 0f;
-        while (elapsed < _fadeDuration)
+        float elapsedSeconds = 0f;
+
+        while (elapsedSeconds < _fadeDuration)
         {
-            elapsed += Time.unscaledDeltaTime;
-            _canvasGroup.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsed / _fadeDuration);
+            elapsedSeconds += Time.unscaledDeltaTime;
+            _canvasGroup.alpha = Mathf.Lerp(startAlpha, endAlpha, elapsedSeconds / _fadeDuration);
             yield return null;
         }
+
         _canvasGroup.alpha = endAlpha;
     }
 }

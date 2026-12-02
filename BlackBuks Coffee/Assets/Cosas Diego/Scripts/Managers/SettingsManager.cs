@@ -4,10 +4,17 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.UI;
 
-public class SettingsManager : MonoBehaviour
+public class SettingsManager : Singleton<SettingsManager>
 {
-    private static SettingsManager _instance;
-    public static SettingsManager Instance => _instance;
+    private const string RefreshRatePreferenceKey = "TargetRefreshRate";
+    private const string ResolutionPreferenceKey = "ResolutionIndex";
+    private const string ScreenModePreferenceKey = "ScreenModeIndex";
+    private const string LanguagePreferenceKey = "LanguageIndex";
+    private const string MasterVolumePreferenceKey = "MasterVolume";
+    private const string MasterVolumeMixerParameter = "MasterVolumeParam";
+    private const float MinimumVolume = 0.0001f;
+    private const int DefaultRefreshRateIndex = 1;
+    private const float DefaultMasterVolume = 0.8f;
 
     [SerializeField] private AudioMixer _mainAudioMixer;
     [SerializeField] private TMP_Dropdown _refreshRateDropdown;
@@ -16,118 +23,39 @@ public class SettingsManager : MonoBehaviour
     [SerializeField] private TMP_Dropdown _languageDropdown;
     [SerializeField] private Slider _volumeSlider;
 
-    private Resolution[] _availableResolutions;
     private readonly List<int> _availableRefreshRates = new List<int> { 30, 60, 120, 144, 240 };
-
-    private const string REFRESH_RATE_KEY = "TargetRefreshRate";
-    private const string RESOLUTION_KEY = "ResolutionIndex";
-    private const string SCREEN_MODE_KEY = "ScreenModeIndex";
-    private const string LANGUAGE_KEY = "LanguageIndex";
-    private const string MASTER_VOLUME_KEY = "MasterVolume";
-
-    private void Awake()
-    {
-        if (_instance == null)
-        {
-            _instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
+    private Resolution[] _availableResolutions;
 
     private void Start()
     {
-        SetupRefreshRateDropdown();
-        SetupResolutionDropdown();
-        SetupScreenModeDropdown();
-        LoadSettings();
+        PopulateRefreshRateDropdown();
+        PopulateResolutionDropdown();
+        PopulateScreenModeDropdown();
+        ApplySavedSettings();
     }
 
-    private void SetupRefreshRateDropdown()
+    public void SetRefreshRate(int refreshRateIndex)
     {
-        if (_refreshRateDropdown == null)
-        {
+        if (refreshRateIndex < 0 || refreshRateIndex >= _availableRefreshRates.Count)
             return;
-        }
 
-        _refreshRateDropdown.ClearOptions();
-        List<string> options = new List<string>();
-
-        foreach (int rate in _availableRefreshRates)
-        {
-            options.Add($"{rate}Hz");
-        }
-
-        _refreshRateDropdown.AddOptions(options);
+        Application.targetFrameRate = _availableRefreshRates[refreshRateIndex];
+        PlayerPrefs.SetInt(RefreshRatePreferenceKey, refreshRateIndex);
     }
 
-    private void SetupResolutionDropdown()
+    public void SetResolution(int resolutionIndex)
     {
-        if (_resolutionDropdown == null)
-        {
+        if (_availableResolutions == null || resolutionIndex < 0 || resolutionIndex >= _availableResolutions.Length)
             return;
-        }
 
-        _availableResolutions = Screen.resolutions;
-        _resolutionDropdown.ClearOptions();
-
-        int defaultResolutionIndex = 0;
-        List<string> options = new List<string>();
-
-        for (int i = 0; i < _availableResolutions.Length; i++)
-        {
-            string option = $"{_availableResolutions[i].width}x{_availableResolutions[i].height}";
-            options.Add(option);
-
-            if (_availableResolutions[i].width == Screen.currentResolution.width &&
-                _availableResolutions[i].height == Screen.currentResolution.height)
-            {
-                defaultResolutionIndex = i;
-            }
-        }
-
-        _resolutionDropdown.AddOptions(options);
-        _resolutionDropdown.value = PlayerPrefs.GetInt(RESOLUTION_KEY, defaultResolutionIndex);
-        _resolutionDropdown.RefreshShownValue();
+        Resolution selectedResolution = _availableResolutions[resolutionIndex];
+        Screen.SetResolution(selectedResolution.width, selectedResolution.height, Screen.fullScreenMode);
+        PlayerPrefs.SetInt(ResolutionPreferenceKey, resolutionIndex);
     }
 
-    private void SetupScreenModeDropdown()
+    public void SetScreenMode(int screenModeIndex)
     {
-        if (_screenModeDropdown == null)
-        {
-            return;
-        }
-
-        _screenModeDropdown.ClearOptions();
-        List<string> options = new List<string> { "Full Screen", "Windowed", "Borderless" };
-        _screenModeDropdown.AddOptions(options);
-    }
-
-    public void SetRefreshRate(int index)
-    {
-        if (index >= 0 && index < _availableRefreshRates.Count)
-        {
-            int targetRate = _availableRefreshRates[index];
-            Application.targetFrameRate = targetRate;
-            PlayerPrefs.SetInt(REFRESH_RATE_KEY, index);
-        }
-    }
-
-    public void SetResolution(int index)
-    {
-        if (_availableResolutions != null && index >= 0 && index < _availableResolutions.Length)
-        {
-            Resolution selectedResolution = _availableResolutions[index];
-            Screen.SetResolution(selectedResolution.width, selectedResolution.height, Screen.fullScreenMode);
-            PlayerPrefs.SetInt(RESOLUTION_KEY, index);
-        }
-    }
-
-    public void SetScreenMode(int index)
-    {
-        switch (index)
+        switch (screenModeIndex)
         {
             case 0:
                 Screen.fullScreenMode = FullScreenMode.ExclusiveFullScreen;
@@ -139,44 +67,99 @@ public class SettingsManager : MonoBehaviour
                 Screen.fullScreenMode = FullScreenMode.FullScreenWindow;
                 break;
         }
-        PlayerPrefs.SetInt(SCREEN_MODE_KEY, index);
+
+        PlayerPrefs.SetInt(ScreenModePreferenceKey, screenModeIndex);
     }
 
-    public void SetLanguage(int index)
+    public void SetLanguage(int languageIndex)
     {
-        PlayerPrefs.SetInt(LANGUAGE_KEY, index);
-    
+        PlayerPrefs.SetInt(LanguagePreferenceKey, languageIndex);
+
         if (LocalizationManager.Instance != null)
         {
-            LocalizationManager.Instance.SetLanguageByIndex(index);
+            LocalizationManager.Instance.SetLanguageByIndex(languageIndex);
         }
     }
 
     public void SetMasterVolume(float volume)
     {
-        float dbVolume = Mathf.Log10(Mathf.Clamp(volume, 0.0001f, 1f)) * 20f;
+        float volumeInDecibels = Mathf.Log10(Mathf.Clamp(volume, MinimumVolume, 1f)) * 20f;
 
         if (_mainAudioMixer != null)
         {
-            _mainAudioMixer.SetFloat("MasterVolumeParam", dbVolume);
+            _mainAudioMixer.SetFloat(MasterVolumeMixerParameter, volumeInDecibels);
         }
 
-        PlayerPrefs.SetFloat(MASTER_VOLUME_KEY, volume);
+        PlayerPrefs.SetFloat(MasterVolumePreferenceKey, volume);
     }
 
-    private void LoadSettings()
+    private void PopulateRefreshRateDropdown()
     {
-        int savedRefreshIndex = PlayerPrefs.GetInt(REFRESH_RATE_KEY, 1);
-        int savedScreenModeIndex = PlayerPrefs.GetInt(SCREEN_MODE_KEY, 0);
-        int savedLanguageIndex = PlayerPrefs.GetInt(LANGUAGE_KEY, 0);
-        float savedVolume = PlayerPrefs.GetFloat(MASTER_VOLUME_KEY, 0.8f);
+        if (_refreshRateDropdown == null)
+            return;
 
-        if (_refreshRateDropdown != null) _refreshRateDropdown.value = savedRefreshIndex;
+        _refreshRateDropdown.ClearOptions();
+
+        List<string> optionLabels = new List<string>();
+
+        foreach (int refreshRate in _availableRefreshRates)
+        {
+            optionLabels.Add($"{refreshRate}Hz");
+        }
+
+        _refreshRateDropdown.AddOptions(optionLabels);
+    }
+
+    private void PopulateResolutionDropdown()
+    {
+        if (_resolutionDropdown == null)
+            return;
+
+        _availableResolutions = Screen.resolutions;
+        _resolutionDropdown.ClearOptions();
+
+        int currentResolutionIndex = 0;
+        List<string> optionLabels = new List<string>();
+
+        for (int i = 0; i < _availableResolutions.Length; i++)
+        {
+            Resolution resolution = _availableResolutions[i];
+            optionLabels.Add($"{resolution.width}x{resolution.height}");
+
+            if (resolution.width == Screen.currentResolution.width &&
+                resolution.height == Screen.currentResolution.height)
+            {
+                currentResolutionIndex = i;
+            }
+        }
+
+        _resolutionDropdown.AddOptions(optionLabels);
+        _resolutionDropdown.value = PlayerPrefs.GetInt(ResolutionPreferenceKey, currentResolutionIndex);
+        _resolutionDropdown.RefreshShownValue();
+    }
+
+    private void PopulateScreenModeDropdown()
+    {
+        if (_screenModeDropdown == null)
+            return;
+
+        _screenModeDropdown.ClearOptions();
+        _screenModeDropdown.AddOptions(new List<string> { "Full Screen", "Windowed", "Borderless" });
+    }
+
+    private void ApplySavedSettings()
+    {
+        int savedRefreshRateIndex = PlayerPrefs.GetInt(RefreshRatePreferenceKey, DefaultRefreshRateIndex);
+        int savedScreenModeIndex = PlayerPrefs.GetInt(ScreenModePreferenceKey, 0);
+        int savedLanguageIndex = PlayerPrefs.GetInt(LanguagePreferenceKey, 0);
+        float savedVolume = PlayerPrefs.GetFloat(MasterVolumePreferenceKey, DefaultMasterVolume);
+
+        if (_refreshRateDropdown != null) _refreshRateDropdown.value = savedRefreshRateIndex;
         if (_screenModeDropdown != null) _screenModeDropdown.value = savedScreenModeIndex;
         if (_languageDropdown != null) _languageDropdown.value = savedLanguageIndex;
         if (_volumeSlider != null) _volumeSlider.value = savedVolume;
 
-        SetRefreshRate(savedRefreshIndex);
+        SetRefreshRate(savedRefreshRateIndex);
         SetScreenMode(savedScreenModeIndex);
         SetLanguage(savedLanguageIndex);
         SetMasterVolume(savedVolume);

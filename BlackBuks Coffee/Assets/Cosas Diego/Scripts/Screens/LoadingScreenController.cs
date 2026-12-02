@@ -1,44 +1,42 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 public class LoadingScreenController : MonoBehaviour
 {
-    [Header("Scene")]
-    [SerializeField] private string sceneToLoad = "EscenaDiego";
+    private const float SceneActivationProgress = 0.9f;
 
-    [Header("Loading Indicator")]
-    [SerializeField] private Transform loadingImage;
-    [SerializeField] private float rotationSpeed = 180f;
+    [FormerlySerializedAs("sceneToLoad")]
+    [SerializeField] private string _sceneToLoad = "EscenaDiego";
+    [FormerlySerializedAs("loadingImage")]
+    [SerializeField] private Transform _loadingIndicator;
+    [FormerlySerializedAs("rotationSpeed")]
+    [SerializeField] private float _rotationSpeedDegreesPerSecond = 180f;
 
     private void Start()
     {
-        StartCoroutine(LoadSceneAsync());
+        StartCoroutine(LoadSceneAsyncRoutine());
     }
 
     private void Update()
     {
-        if (loadingImage != null)
+        if (_loadingIndicator != null)
         {
-            loadingImage.Rotate(
-                0f,
-                0f,
-                -rotationSpeed * Time.deltaTime
-            );
+            _loadingIndicator.Rotate(0f, 0f, -_rotationSpeedDegreesPerSecond * Time.deltaTime);
         }
     }
 
-    private IEnumerator LoadSceneAsync()
+    private IEnumerator LoadSceneAsyncRoutine()
     {
-        AsyncOperation operation = SceneManager.LoadSceneAsync(sceneToLoad);
+        AsyncOperation loadOperation = SceneManager.LoadSceneAsync(_sceneToLoad);
+        loadOperation.allowSceneActivation = false;
 
-        operation.allowSceneActivation = false;
-
-        while (!operation.isDone)
+        while (!loadOperation.isDone)
         {
-            if (operation.progress >= 0.9f)
+            if (loadOperation.progress >= SceneActivationProgress)
             {
-                operation.allowSceneActivation = true;
+                loadOperation.allowSceneActivation = true;
             }
 
             yield return null;

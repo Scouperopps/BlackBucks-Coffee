@@ -1,51 +1,65 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class PlayerInteraction : MonoBehaviour
 {
-    [Header("Interaction")]
-    [SerializeField] private float interactionRange = 1.5f;
+    private const KeyCode InteractKey = KeyCode.E;
+    private const KeyCode GamepadInteractButton = KeyCode.JoystickButton0;
 
-    private IInteractable currentInteractable;
+    [FormerlySerializedAs("interactionRange")]
+    [SerializeField] private float _interactionRange = 1.5f;
+
+    private PlayerInventory _playerInventory;
+    private IInteractable _closestInteractable;
+
+    private void Awake()
+    {
+        _playerInventory = GetComponent<PlayerInventory>();
+    }
 
     private void Update()
     {
-        if (!CanInteract()) return;
+        if (!CanInteract())
+            return;
 
-        DetectInteractable();
+        FindClosestInteractable();
 
-        bool interactPressed = Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.JoystickButton0);
+        bool isInteractPressed = Input.GetKeyDown(InteractKey) || Input.GetKeyDown(GamepadInteractButton);
 
-        if (currentInteractable != null && interactPressed)
+        if (_closestInteractable != null && isInteractPressed)
         {
-            currentInteractable.Interact(GetComponent<PlayerInventory>());
+            _closestInteractable.Interact(_playerInventory);
         }
     }
 
     private bool CanInteract()
     {
-        if(DeliveryOrderUI.IsOpen) return false;
+        if (DeliveryOrderUI.IsOpen)
+            return false;
 
-        if (GameManager.Instance == null) return false;
-        return GameManager.Instance.IsPlaying || GameManager.Instance.CurrentState == GameState.Tutorial;
+        return GameManager.Instance != null && GameManager.Instance.IsGameplayActive;
     }
 
-    private void DetectInteractable()
+    private void FindClosestInteractable()
     {
-        currentInteractable = null;
-        Collider[] colliders = Physics.OverlapSphere(transform.position, interactionRange);
+        _closestInteractable = null;
         float closestDistance = Mathf.Infinity;
 
-        foreach (Collider collider in colliders)
-        {
-            IInteractable interactable = collider.GetComponentInParent<IInteractable>();
-            if (interactable == null) continue;
+        Collider[] nearbyColliders = Physics.OverlapSphere(transform.position, _interactionRange);
 
-            float distance = Vector3.Distance(transform.position, collider.transform.position);
+        foreach (Collider nearbyCollider in nearbyColliders)
+        {
+            IInteractable interactable = nearbyCollider.GetComponentInParent<IInteractable>();
+
+            if (interactable == null)
+                continue;
+
+            float distance = Vector3.Distance(transform.position, nearbyCollider.transform.position);
 
             if (distance < closestDistance)
             {
                 closestDistance = distance;
-                currentInteractable = interactable;
+                _closestInteractable = interactable;
             }
         }
     }
@@ -53,6 +67,6 @@ public class PlayerInteraction : MonoBehaviour
     private void OnDrawGizmosSelected()
     {
         Gizmos.color = Color.yellow;
-        Gizmos.DrawWireSphere(transform.position, interactionRange);
+        Gizmos.DrawWireSphere(transform.position, _interactionRange);
     }
 }

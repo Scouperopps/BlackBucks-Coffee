@@ -1,36 +1,41 @@
-using UnityEngine;
-using UnityEngine.UI;
+using System.Text;
 using TMPro;
+using UnityEngine;
+using UnityEngine.Serialization;
 
 public class CustomerOrderUI : MonoBehaviour
 {
-    [Header("UI Reference")]
-    [SerializeField] private TextMeshProUGUI orderText; // O usa TMPro.TextMeshProUGUI si usas TextMeshPro
+    [FormerlySerializedAs("orderText")]
+    [SerializeField] private TextMeshProUGUI _orderText;
+
+    private readonly StringBuilder _orderListBuilder = new StringBuilder();
 
     private void Update()
     {
-        CustomerTesting[] customers = FindObjectsByType<CustomerTesting>(FindObjectsSortMode.None);
+        if (_orderText == null)
+            return;
 
-        string logText = "<b>PEDIDOS EN CURSO:</b>\n";
-        bool activeCustomerFound = false;
+        Customer[] customers = FindObjectsByType<Customer>(FindObjectsSortMode.None);
 
-        foreach (CustomerTesting customer in customers)
+        _orderListBuilder.Clear();
+        _orderListBuilder.Append("<b>ORDERS IN PROGRESS:</b>\n");
+
+        bool hasWaitingCustomer = false;
+
+        foreach (Customer customer in customers)
         {
-            if (customer.State == CustomerTesting.CustomerState.WaitingForOrder)
-            {
-                activeCustomerFound = true;
-                logText += $"• Pide: {string.Join(" + ", customer.PendingOrder)}\n";
-            }
+            if (customer.State != CustomerState.WaitingForOrder)
+                continue;
+
+            hasWaitingCustomer = true;
+            _orderListBuilder.Append($"- Orders: {string.Join(" + ", customer.PendingOrder)}\n");
         }
 
-        if (!activeCustomerFound)
+        if (!hasWaitingCustomer)
         {
-            logText += "Esperando clientes...";
+            _orderListBuilder.Append("Waiting for customers...");
         }
 
-        if (orderText != null)
-        {
-            orderText.text = logText;
-        }
+        _orderText.text = _orderListBuilder.ToString();
     }
 }

@@ -1,21 +1,24 @@
 using System.Collections;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 public class SplashScreenController : MonoBehaviour
 {
-    [SerializeField] private float splashDuration = 3f;
-    [SerializeField] private string nextScene = "StartScreen";
+    [FormerlySerializedAs("splashDuration")]
+    [SerializeField] private float _splashDurationSeconds = 3f;
+    [FormerlySerializedAs("nextScene")]
+    [SerializeField] private string _nextSceneName = "StartScreen";
 
     private void Start()
     {
-        StartCoroutine(LoadNextScene());
+        StartCoroutine(LoadNextSceneAfterDelayRoutine());
     }
 
-    private IEnumerator LoadNextScene()
+    private IEnumerator LoadNextSceneAfterDelayRoutine()
     {
-        yield return new WaitForSeconds(splashDuration);
+        yield return new WaitForSeconds(_splashDurationSeconds);
 
-        SceneManager.LoadScene(nextScene);
+        SceneManager.LoadScene(_nextSceneName);
     }
 }

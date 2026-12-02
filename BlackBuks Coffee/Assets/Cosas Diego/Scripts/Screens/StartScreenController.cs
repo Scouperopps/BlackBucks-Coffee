@@ -1,15 +1,17 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 
 public class StartScreenController : MonoBehaviour
 {
-    [SerializeField] private string nextScene = "MainMenu";
+    [FormerlySerializedAs("nextScene")]
+    [SerializeField] private string _nextSceneName = "MainMenu";
 
     private void Update()
     {
         if (Input.anyKeyDown)
         {
-            SceneManager.LoadScene(nextScene);
+            SceneManager.LoadScene(_nextSceneName);
         }
     }
 }

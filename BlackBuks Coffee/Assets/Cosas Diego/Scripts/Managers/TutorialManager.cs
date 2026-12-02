@@ -1,43 +1,33 @@
 using System;
 using System.Collections;
 using UnityEngine;
+using UnityEngine.Serialization;
 
-public class TutorialManager : MonoBehaviour
+public class TutorialManager : Singleton<TutorialManager>
 {
-    private static TutorialManager _instance;
-    public static TutorialManager Instance => _instance;
+    private const float TutorialCustomerPatienceSeconds = 999f;
+    private const int TutorialCustomerMaxItems = 1;
 
-    [SerializeField] private CustomerTesting _tutorialCustomerPrefab;
-    [SerializeField] private Transform _spawnPoint;
+    private static readonly string[] StepLocalizationKeys =
+    {
+        "btn_tutorial_welcome",
+        "btn_tutorial_move",
+        "btn_tutorial_order",
+        "btn_tutorial_prepare",
+        "btn_tutorial_serve",
+        "btn_tutorial_complete"
+    };
+
+    [SerializeField] private Customer _tutorialCustomerPrefab;
+    [FormerlySerializedAs("_spawnPoint")]
+    [SerializeField] private Transform _customerSpawnPoint;
     [SerializeField] private Transform _registerPoint;
     [SerializeField] private Transform _exitPoint;
-
-    [Header("Configuración de Cierre")]
     [SerializeField] private bool _autoRedirectOnComplete = false;
     [SerializeField] private float _autoRedirectDelay = 3.5f;
 
-    private readonly string[] _stepLocalizationKeys = new string[]
-    {
-        "btn_tutorial_welcome",
-        "btn_tutorial_move",     
-        "btn_tutorial_order",    
-        "btn_tutorial_prepare",
-        "btn_tutorial_serve",    
-        "btn_tutorial_complete"  
-    };
-
-    public string GetStepLocalizationKey(TutorialStep step)
-    {
-        int index = (int)step;
-        if (index >= 0 && index < _stepLocalizationKeys.Length)
-        {
-            return _stepLocalizationKeys[index];
-        }
-        return string.Empty;
-    }
-
     private TutorialStep _currentStep = TutorialStep.Welcome;
-    private CustomerTesting _activeTutorialCustomer;
+    private Customer _activeTutorialCustomer;
     private bool _isTutorialActive;
 
     public TutorialStep CurrentStep => _currentStep;
@@ -46,15 +36,22 @@ public class TutorialManager : MonoBehaviour
     public event Action<TutorialStep> OnTutorialStepChanged;
     public event Action OnTutorialCompleted;
 
-    private void Awake()
+    public string GetStepLocalizationKey(TutorialStep step)
     {
-        if (_instance == null) _instance = this;
-        else Destroy(gameObject);
+        int stepIndex = (int)step;
+
+        if (stepIndex >= 0 && stepIndex < StepLocalizationKeys.Length)
+        {
+            return StepLocalizationKeys[stepIndex];
+        }
+
+        return string.Empty;
     }
 
     public void StartTutorialSequence()
     {
         Time.timeScale = 1f;
+
         if (GameManager.Instance != null)
         {
             GameManager.Instance.SetGameState(GameState.Tutorial);
@@ -74,10 +71,11 @@ public class TutorialManager : MonoBehaviour
             case TutorialStep.MoveToRegister:
                 SpawnTutorialCustomer();
                 break;
+
             case TutorialStep.Completed:
                 if (_autoRedirectOnComplete)
                 {
-                    StartCoroutine(AutoRedirectRoutine());
+                    StartCoroutine(AutoRedirectAfterDelayRoutine());
                 }
                 break;
         }
@@ -85,15 +83,16 @@ public class TutorialManager : MonoBehaviour
 
     public void CompleteStep(TutorialStep completedStep)
     {
-        if (!_isTutorialActive || _currentStep != completedStep) return;
+        if (!_isTutorialActive || _currentStep != completedStep)
+            return;
 
-        int nextStepIndex = (int)_currentStep + 1;
-        SetStep((TutorialStep)nextStepIndex);
+        SetStep((TutorialStep)((int)_currentStep + 1));
     }
 
     public void OnNextButtonClicked()
     {
-        if (!_isTutorialActive) return;
+        if (!_isTutorialActive)
+            return;
 
         if (_currentStep == TutorialStep.Welcome)
         {
@@ -105,31 +104,9 @@ public class TutorialManager : MonoBehaviour
         }
     }
 
-    private void SpawnTutorialCustomer()
-    {
-        if (_tutorialCustomerPrefab == null || _spawnPoint == null) return;
-
-        _activeTutorialCustomer = Instantiate(_tutorialCustomerPrefab, _spawnPoint.position, _spawnPoint.rotation);
-        _activeTutorialCustomer.Init(_registerPoint, _exitPoint, 999f, 1);
-
-        if (CustomerManager.Instance != null)
-        {
-            CustomerManager.Instance.AddToQueue(_activeTutorialCustomer);
-        }
-    }
-
-    private IEnumerator AutoRedirectRoutine()
-    {
-        yield return new WaitForSeconds(_autoRedirectDelay);
-        if (_isTutorialActive && _currentStep == TutorialStep.Completed)
-        {
-            FinishTutorialAndGoToLevels();
-        }
-    }
-
     public void FinishTutorialAndGoToLevels()
     {
-        CleanUpTutorialCustomer();
+        DestroyTutorialCustomer();
         _isTutorialActive = false;
         OnTutorialCompleted?.Invoke();
 
@@ -141,7 +118,7 @@ public class TutorialManager : MonoBehaviour
 
     public void CancelTutorial()
     {
-        CleanUpTutorialCustomer();
+        DestroyTutorialCustomer();
         _isTutorialActive = false;
 
         if (GameManager.Instance != null)
@@ -150,12 +127,44 @@ public class TutorialManager : MonoBehaviour
         }
     }
 
-    private void CleanUpTutorialCustomer()
+    private void SpawnTutorialCustomer()
     {
-        if (_activeTutorialCustomer != null)
+        if (_tutorialCustomerPrefab == null || _customerSpawnPoint == null)
+            return;
+
+        _activeTutorialCustomer = Instantiate(
+            _tutorialCustomerPrefab,
+            _customerSpawnPoint.position,
+            _customerSpawnPoint.rotation);
+
+        _activeTutorialCustomer.Initialize(
+            _registerPoint,
+            _exitPoint,
+            TutorialCustomerPatienceSeconds,
+            TutorialCustomerMaxItems);
+
+        if (CustomerManager.Instance != null)
         {
-            Destroy(_activeTutorialCustomer.gameObject);
-            _activeTutorialCustomer = null;
+            CustomerManager.Instance.AddCustomerToRegisterQueue(_activeTutorialCustomer);
         }
+    }
+
+    private IEnumerator AutoRedirectAfterDelayRoutine()
+    {
+        yield return new WaitForSeconds(_autoRedirectDelay);
+
+        if (_isTutorialActive && _currentStep == TutorialStep.Completed)
+        {
+            FinishTutorialAndGoToLevels();
+        }
+    }
+
+    private void DestroyTutorialCustomer()
+    {
+        if (_activeTutorialCustomer == null)
+            return;
+
+        Destroy(_activeTutorialCustomer.gameObject);
+        _activeTutorialCustomer = null;
     }
 }

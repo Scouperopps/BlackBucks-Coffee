@@ -4,7 +4,7 @@ public class TrashCan : MonoBehaviour, IInteractable
 {
     public void Interact(PlayerInventory playerInventory)
     {
-        if (playerInventory == null || !playerInventory.HasSphere())
+        if (playerInventory == null || !playerInventory.HasAnySphere())
             return;
 
         playerInventory.RemoveAllSpheres();

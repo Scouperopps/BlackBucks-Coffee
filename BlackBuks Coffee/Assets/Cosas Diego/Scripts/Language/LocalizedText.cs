@@ -1,6 +1,6 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
 public class LocalizedText : MonoBehaviour
 {
@@ -8,15 +8,15 @@ public class LocalizedText : MonoBehaviour
 
     private Text _uiText;
     private TMP_Text _tmpText;
-    private string _defaultInspectorText;
+    private string _defaultText;
 
     private void Awake()
     {
         _uiText = GetComponent<Text>();
         _tmpText = GetComponent<TMP_Text>();
 
-        if (_uiText != null) _defaultInspectorText = _uiText.text;
-        if (_tmpText != null) _defaultInspectorText = _tmpText.text;
+        if (_uiText != null) _defaultText = _uiText.text;
+        if (_tmpText != null) _defaultText = _tmpText.text;
     }
 
     private void OnEnable()
@@ -43,53 +43,42 @@ public class LocalizedText : MonoBehaviour
 
     public void RefreshText()
     {
-        if (LocalizationManager.Instance == null)
-        {
-            ApplyText(_defaultInspectorText);
-            return;
-        }
-
-        if (string.IsNullOrEmpty(_localizationKey))
-        {
-            ApplyText(_defaultInspectorText);
-            return;
-        }
-
-        string translatedValue = LocalizationManager.Instance.GetText(_localizationKey);
-
-        // Si la clave no existe en el sistema de traducción, usa el texto por defecto del Inspector
-        if (string.IsNullOrEmpty(translatedValue) || translatedValue == _localizationKey)
-        {
-            ApplyText(_defaultInspectorText);
-            return;
-        }
-
-        ApplyText(translatedValue);
+        ApplyText(ResolveText());
     }
 
-    // --- AÑADIDO: Permite cambiar la clave y actualizar el texto dinámicamente desde otros scripts (ej. TutorialUI) ---
-    public void SetKey(string newKey, string fallbackText = "")
+    public void SetLocalizationKey(string newKey, string fallbackText = "")
     {
         _localizationKey = newKey;
 
         if (!string.IsNullOrEmpty(fallbackText))
         {
-            _defaultInspectorText = fallbackText;
+            _defaultText = fallbackText;
         }
 
         RefreshText();
     }
 
-    private void ApplyText(string value)
+    private string ResolveText()
+    {
+        if (LocalizationManager.Instance == null || string.IsNullOrEmpty(_localizationKey))
+            return _defaultText;
+
+        string translatedText = LocalizationManager.Instance.GetLocalizedText(_localizationKey);
+        bool isTranslationMissing = string.IsNullOrEmpty(translatedText) || translatedText == _localizationKey;
+
+        return isTranslationMissing ? _defaultText : translatedText;
+    }
+
+    private void ApplyText(string text)
     {
         if (_uiText != null)
         {
-            _uiText.text = value;
+            _uiText.text = text;
         }
 
         if (_tmpText != null)
         {
-            _tmpText.text = value;
+            _tmpText.text = text;
         }
     }
 }

@@ -1,53 +1,47 @@
-using UnityEngine;
 using TMPro;
+using UnityEngine;
+using UnityEngine.Serialization;
 
-public class ColorblindManager : MonoBehaviour
+public class ColorblindManager : Singleton<ColorblindManager>
 {
-    public static ColorblindManager Instance { get; private set; }
+    public const string ModePreferenceKey = "ColorblindMode";
 
-    [SerializeField] private Material colorblindMaterial;
-    [SerializeField] private TMP_Dropdown modeDropdown;
+    private const string ShaderTypePropertyName = "_Type";
 
-    private void Awake()
-    {
-        if (Instance == null)
-        {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
+    [FormerlySerializedAs("colorblindMaterial")]
+    [SerializeField] private Material _colorblindMaterial;
+    [FormerlySerializedAs("modeDropdown")]
+    [SerializeField] private TMP_Dropdown _modeDropdown;
+
+    protected override bool PersistAcrossScenes => true;
 
     private void Start()
     {
-        int savedMode = PlayerPrefs.GetInt("ColorblindMode", 0);
+        int savedModeIndex = PlayerPrefs.GetInt(ModePreferenceKey, 0);
 
-        if (modeDropdown != null)
+        if (_modeDropdown != null)
         {
-            modeDropdown.value = savedMode;
-            modeDropdown.onValueChanged.AddListener(SetColorblindMode);
+            _modeDropdown.value = savedModeIndex;
+            _modeDropdown.onValueChanged.AddListener(SetColorblindMode);
         }
 
-        SetColorblindMode(savedMode);
+        SetColorblindMode(savedModeIndex);
     }
 
     public void SetColorblindMode(int modeIndex)
     {
-        Debug.Log($"[ColorblindManager] Cambiando modo a: {modeIndex}");
-    
-        if (colorblindMaterial != null)
+        Debug.Log($"[ColorblindManager] Changing mode to: {modeIndex}");
+
+        if (_colorblindMaterial != null)
         {
-            colorblindMaterial.SetInt("_Type", modeIndex);
+            _colorblindMaterial.SetInt(ShaderTypePropertyName, modeIndex);
         }
         else
         {
-            Debug.LogError("[ColorblindManager] ¡ATENCIÓN! 'colorblindMaterial' está NULL en el Inspector.");
+            Debug.LogError("[ColorblindManager] The colorblindMaterial reference is missing in the Inspector.");
         }
-    
-        PlayerPrefs.SetInt("ColorblindMode", modeIndex);
+
+        PlayerPrefs.SetInt(ModePreferenceKey, modeIndex);
         PlayerPrefs.Save();
     }
 }

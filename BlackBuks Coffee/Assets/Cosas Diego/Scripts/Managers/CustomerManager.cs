@@ -1,62 +1,75 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
-public enum CustomerMood
-{
-    Happy,
-    Impatient,
-    Angry
-}
-
-public class CustomerManager : MonoBehaviour
+public class CustomerManager : Singleton<CustomerManager>
 {
     private class TrackedCustomer
     {
-        public CustomerTesting customer;
-        public float remainingTime;
-        public float initialTime;
+        public Customer customer;
+        public float remainingPatienceSeconds;
+        public float initialPatienceSeconds;
     }
 
-    [Header("Puntos de atención")]
-    [SerializeField] private Transform registerPoint;
-    [SerializeField] private Transform waitingPoint;
-    [SerializeField] private Vector3 registerLineDirection = new Vector3(0, 0, -1);
-    [SerializeField] private Vector3 waitingLineDirection = new Vector3(1, 0, 0);
-    [SerializeField] private float registerSpacing = 1.5f;
-    [SerializeField] private float waitingSpacing = 1.5f;
+    private const float MinimumPatienceSeconds = 0.01f;
 
-    [Header("Paciencia")]
-    [SerializeField] private float _extraTimePerItem = 5f;
-    [SerializeField] private float _impatientThreshold = 0.5f;
-    [SerializeField] private float _angryThreshold = 0.2f;
+    [FormerlySerializedAs("registerPoint")]
+    [SerializeField] private Transform _registerPoint;
+    [FormerlySerializedAs("waitingPoint")]
+    [SerializeField] private Transform _waitingPoint;
+    [FormerlySerializedAs("registerLineDirection")]
+    [SerializeField] private Vector3 _registerLineDirection = new Vector3(0, 0, -1);
+    [FormerlySerializedAs("waitingLineDirection")]
+    [SerializeField] private Vector3 _waitingLineDirection = new Vector3(1, 0, 0);
+    [FormerlySerializedAs("registerSpacing")]
+    [SerializeField] private float _registerSpacing = 1.5f;
+    [FormerlySerializedAs("waitingSpacing")]
+    [SerializeField] private float _waitingSpacing = 1.5f;
+    [FormerlySerializedAs("_extraTimePerItem")]
+    [SerializeField] private float _extraPatiencePerExtraItem = 5f;
+    [FormerlySerializedAs("_impatientThreshold")]
+    [SerializeField] private float _impatientPatienceRatio = 0.5f;
+    [FormerlySerializedAs("_angryThreshold")]
+    [SerializeField] private float _angryPatienceRatio = 0.2f;
 
-    private readonly List<CustomerTesting> _registerQueue = new List<CustomerTesting>();
-    private readonly List<CustomerTesting> _waitingCustomers = new List<CustomerTesting>();
+    private readonly List<Customer> _registerQueue = new List<Customer>();
+    private readonly List<Customer> _waitingCustomers = new List<Customer>();
     private readonly List<TrackedCustomer> _trackedCustomers = new List<TrackedCustomer>();
 
-    public static CustomerManager Instance { get; private set; }
+    public event Action<Customer, CustomerMood> OnCustomerMoodChanged;
 
-    public event Action<CustomerTesting, CustomerMood> OnCustomerMoodChanged;
-
-    private void Awake()
+    private void Update()
     {
-        if (Instance != null && Instance != this)
-        {
-            Destroy(gameObject);
+        if (!IsGameplayActive())
             return;
+
+        for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
+        {
+            TrackedCustomer tracked = _trackedCustomers[i];
+
+            if (tracked.customer == null)
+            {
+                _trackedCustomers.RemoveAt(i);
+                continue;
+            }
+
+            if (!IsCustomerWaiting(tracked.customer))
+                continue;
+
+            tracked.remainingPatienceSeconds -= Time.deltaTime;
+
+            float remainingPatienceRatio = tracked.remainingPatienceSeconds / tracked.initialPatienceSeconds;
+            OnCustomerMoodChanged?.Invoke(tracked.customer, GetMood(remainingPatienceRatio));
+
+            if (tracked.remainingPatienceSeconds <= 0f)
+            {
+                tracked.customer.LeaveStore(false);
+            }
         }
-
-        Instance = this;
     }
 
-    private void OnDestroy()
-    {
-        if (Instance == this)
-            Instance = null;
-    }
-
-    public void AddToQueue(CustomerTesting customer)
+    public void AddCustomerToRegisterQueue(Customer customer)
     {
         if (customer == null || _registerQueue.Contains(customer))
             return;
@@ -65,206 +78,176 @@ public class CustomerManager : MonoBehaviour
         UpdateRegisterQueuePositions();
     }
 
-    public bool CanServeAtRegister(CustomerTesting customer)
+    public bool CanServeCustomerAtRegister(Customer customer)
     {
         return _registerQueue.Count > 0 && _registerQueue[0] == customer;
     }
 
-    public CustomerTesting GetFirstCustomerInQueue()
+    public Customer GetFirstCustomerInRegisterQueue()
     {
-        if (_registerQueue.Count > 0)
-        {
-            return _registerQueue[0];
-        }
-
-        return null;
+        return _registerQueue.Count > 0 ? _registerQueue[0] : null;
     }
 
-    public void ServeAtRegister(CustomerTesting customer)
+    public void ServeCustomerAtRegister(Customer customer)
     {
-        if (!CanServeAtRegister(customer))
+        if (!CanServeCustomerAtRegister(customer))
             return;
 
         _registerQueue.RemoveAt(0);
         UpdateRegisterQueuePositions();
 
         if (!_waitingCustomers.Contains(customer))
+        {
             _waitingCustomers.Add(customer);
+        }
 
         UpdateWaitingPositions();
     }
 
-    public CustomerTesting FindWaitingCustomer(string customerName)
+    public Customer FindWaitingCustomerByName(string customerName)
     {
         if (string.IsNullOrWhiteSpace(customerName))
             return null;
 
         string searchedName = customerName.Trim();
 
-        foreach (CustomerTesting customer in _waitingCustomers)
+        foreach (Customer customer in _waitingCustomers)
         {
-            if (customer == null)
+            if (customer == null || customer.State != CustomerState.WaitingForOrder)
                 continue;
 
-            if (customer.State != CustomerTesting.CustomerState.WaitingForOrder)
-                continue;
-
-            if (string.Equals(
-                customer.CustomerName.Trim(),
-                searchedName,
-                StringComparison.OrdinalIgnoreCase))
-            {
+            if (string.Equals(customer.CustomerName.Trim(), searchedName, StringComparison.OrdinalIgnoreCase))
                 return customer;
-            }
         }
 
         return null;
     }
 
-    public void RemoveFromWaitingQueue(CustomerTesting customer)
+    public void RemoveCustomerFromWaitingList(Customer customer)
     {
         if (customer == null)
             return;
 
         if (_waitingCustomers.Remove(customer))
-            UpdateWaitingPositions();
-    }
-
-    // Compatibilidad para llamadas desde CustomerTesting.cs u otros scripts
-    public void RegisterWaitingCustomer(CustomerTesting customer, float basePatience)
-    {
-        StartTrackingCustomer(customer, basePatience);
-        RefreshCustomerPatience(customer, basePatience);
-    }
-
-    public void StartTrackingCustomer(CustomerTesting customer, float basePatience)
-    {
-        if (customer == null) return;
-
-        foreach (TrackedCustomer tracked in _trackedCustomers)
         {
-            if (tracked.customer == customer) return;
+            UpdateWaitingPositions();
         }
+    }
+
+    public void StartTrackingCustomer(Customer customer, float basePatienceSeconds)
+    {
+        if (customer == null || FindTrackedCustomer(customer) != null)
+            return;
 
         _trackedCustomers.Add(new TrackedCustomer
         {
             customer = customer,
-            remainingTime = basePatience,
-            initialTime = Mathf.Max(0.01f, basePatience)
+            remainingPatienceSeconds = basePatienceSeconds,
+            initialPatienceSeconds = Mathf.Max(MinimumPatienceSeconds, basePatienceSeconds)
         });
 
-        customer.OnOrderCompleted += HandleOrderCompleted;
         customer.OnCustomerLeft += HandleCustomerLeft;
     }
 
-    public void RefreshCustomerPatience(CustomerTesting customer, float basePatience)
+    public void RefreshCustomerPatience(Customer customer, float basePatienceSeconds)
+    {
+        TrackedCustomer tracked = FindTrackedCustomer(customer);
+
+        if (tracked == null)
+            return;
+
+        float totalPatienceSeconds = CalculateTotalPatience(customer.PendingOrder.Count, basePatienceSeconds);
+
+        tracked.remainingPatienceSeconds = totalPatienceSeconds;
+        tracked.initialPatienceSeconds = Mathf.Max(MinimumPatienceSeconds, totalPatienceSeconds);
+    }
+
+    public float CalculateTotalPatience(int orderItemCount, float basePatienceSeconds)
+    {
+        int extraItemCount = Mathf.Max(0, orderItemCount - 1);
+        return basePatienceSeconds + _extraPatiencePerExtraItem * extraItemCount;
+    }
+
+    public void ClearAllCustomers()
+    {
+        foreach (TrackedCustomer tracked in _trackedCustomers)
+        {
+            if (tracked.customer != null)
+            {
+                tracked.customer.OnCustomerLeft -= HandleCustomerLeft;
+            }
+        }
+
+        _registerQueue.Clear();
+        _waitingCustomers.Clear();
+        _trackedCustomers.Clear();
+    }
+
+    private bool IsGameplayActive()
+    {
+        return GameManager.Instance != null && GameManager.Instance.IsGameplayActive;
+    }
+
+    private bool IsCustomerWaiting(Customer customer)
+    {
+        return customer.State == CustomerState.WaitingForOrder ||
+               customer.State == CustomerState.WaitingAtRegister;
+    }
+
+    private TrackedCustomer FindTrackedCustomer(Customer customer)
     {
         foreach (TrackedCustomer tracked in _trackedCustomers)
         {
             if (tracked.customer == customer)
-            {
-                int extraItems = Mathf.Max(0, customer.PendingOrder.Count - 1);
-                float totalPatience = basePatience + _extraTimePerItem * extraItems;
-
-                tracked.remainingTime = totalPatience;
-                tracked.initialTime = Mathf.Max(0.01f, totalPatience);
-                return;
-            }
+                return tracked;
         }
+
+        return null;
     }
 
     private void UpdateRegisterQueuePositions()
     {
-        Vector3 basePosition = registerPoint != null
-            ? registerPoint.position
-            : Vector3.zero;
+        Vector3 basePosition = _registerPoint != null ? _registerPoint.position : Vector3.zero;
 
         for (int i = 0; i < _registerQueue.Count; i++)
         {
-            Vector3 targetPosition = basePosition
-                + registerLineDirection.normalized * (i * registerSpacing);
-
-            _registerQueue[i].SetTargetQueuePosition(targetPosition);
+            Vector3 targetPosition = basePosition + _registerLineDirection.normalized * (i * _registerSpacing);
+            _registerQueue[i].MoveToRegisterQueuePosition(targetPosition);
         }
     }
 
     private void UpdateWaitingPositions()
     {
-        Vector3 basePosition = waitingPoint != null
-            ? waitingPoint.position
-            : Vector3.zero;
+        Vector3 basePosition = _waitingPoint != null ? _waitingPoint.position : Vector3.zero;
 
         for (int i = 0; i < _waitingCustomers.Count; i++)
         {
-            Vector3 targetPosition = basePosition
-                + waitingLineDirection.normalized * (i * waitingSpacing);
-
-            _waitingCustomers[i].SetTargetWaitingPosition(targetPosition);
+            Vector3 targetPosition = basePosition + _waitingLineDirection.normalized * (i * _waitingSpacing);
+            _waitingCustomers[i].MoveToWaitingAreaPosition(targetPosition);
         }
     }
 
-    private void Update()
+    private CustomerMood GetMood(float remainingPatienceRatio)
     {
-        if (!CanUpdateState())
-            return;
-
-        for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
-        {
-            TrackedCustomer entry = _trackedCustomers[i];
-
-            if (entry.customer == null)
-            {
-                _trackedCustomers.RemoveAt(i);
-                continue;
-            }
-
-            if (entry.customer.State != CustomerTesting.CustomerState.WaitingForOrder &&
-                entry.customer.State != CustomerTesting.CustomerState.WaitingAtRegister)
-                continue;
-
-            entry.remainingTime -= Time.deltaTime;
-
-            float ratio = entry.remainingTime / entry.initialTime;
-            OnCustomerMoodChanged?.Invoke(entry.customer, GetMood(ratio));
-
-            if (entry.remainingTime <= 0f)
-                entry.customer.Leave(false);
-        }
-    }
-
-    private bool CanUpdateState()
-    {
-        if (GameManager.Instance == null) return false;
-        return GameManager.Instance.IsPlaying || GameManager.Instance.CurrentState == GameState.Tutorial;
-    }
-
-    private CustomerMood GetMood(float ratio)
-    {
-        if (ratio <= _angryThreshold)
+        if (remainingPatienceRatio <= _angryPatienceRatio)
             return CustomerMood.Angry;
 
-        if (ratio <= _impatientThreshold)
+        if (remainingPatienceRatio <= _impatientPatienceRatio)
             return CustomerMood.Impatient;
 
         return CustomerMood.Happy;
     }
 
-    private void HandleOrderCompleted(CustomerTesting customer)
+    private void HandleCustomerLeft(Customer customer, bool wasSatisfied)
     {
         RemoveTrackedCustomer(customer);
     }
 
-    private void HandleCustomerLeft(CustomerTesting customer, bool satisfied)
-    {
-        RemoveTrackedCustomer(customer);
-    }
-
-    private void RemoveTrackedCustomer(CustomerTesting customer)
+    private void RemoveTrackedCustomer(Customer customer)
     {
         if (customer == null)
             return;
 
-        customer.OnOrderCompleted -= HandleOrderCompleted;
         customer.OnCustomerLeft -= HandleCustomerLeft;
 
         _registerQueue.Remove(customer);
@@ -273,26 +256,6 @@ public class CustomerManager : MonoBehaviour
         UpdateRegisterQueuePositions();
         UpdateWaitingPositions();
 
-        for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
-        {
-            if (_trackedCustomers[i].customer == customer)
-                _trackedCustomers.RemoveAt(i);
-        }
-    }
-
-    public void ClearAllCustomers()
-    {
-        for (int i = _trackedCustomers.Count - 1; i >= 0; i--)
-        {
-            if (_trackedCustomers[i].customer != null)
-            {
-                _trackedCustomers[i].customer.OnOrderCompleted -= HandleOrderCompleted;
-                _trackedCustomers[i].customer.OnCustomerLeft -= HandleCustomerLeft;
-            }
-        }
-
-        _registerQueue.Clear();
-        _waitingCustomers.Clear();
-        _trackedCustomers.Clear();
+        _trackedCustomers.RemoveAll(tracked => tracked.customer == customer);
     }
 }

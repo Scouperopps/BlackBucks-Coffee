@@ -1,18 +1,19 @@
-
 using UnityEngine;
 
 public class BillboardUI : MonoBehaviour
 {
-    private Camera mainCamera;
+    private Camera _mainCamera;
 
     private void LateUpdate()
     {
-        if (mainCamera == null)
-            mainCamera = Camera.main;
+        if (_mainCamera == null)
+        {
+            _mainCamera = Camera.main;
+        }
 
-        if (mainCamera == null)
+        if (_mainCamera == null)
             return;
 
-        transform.rotation = mainCamera.transform.rotation;
+        transform.rotation = _mainCamera.transform.rotation;
     }
 }

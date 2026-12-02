@@ -3,12 +3,21 @@ using UnityEngine;
 
 public static class SaveSystem
 {
+    private const string PreferredSlotKey = "ActiveSlot";
+    private const int MinimumSlot = 1;
+    private const int MaximumSlot = 3;
+
     private static int _activeSlot = 1;
-    public static int ActiveSlot { get => _activeSlot; set => _activeSlot = Mathf.Clamp(value, 1, 3); }
+
+    public static int ActiveSlot
+    {
+        get => _activeSlot;
+        set => _activeSlot = Mathf.Clamp(value, MinimumSlot, MaximumSlot);
+    }
 
     public static SaveData CurrentData { get; private set; }
 
-    private static string GetFilePath(int slot)
+    private static string GetSaveFilePath(int slot)
     {
         return Path.Combine(Application.persistentDataPath, $"save_slot_{slot}.json");
     }
@@ -16,11 +25,11 @@ public static class SaveSystem
     public static SaveData LoadSlot(int slot)
     {
         ActiveSlot = slot;
-        string path = GetFilePath(slot);
+        string filePath = GetSaveFilePath(slot);
 
-        if (File.Exists(path))
+        if (File.Exists(filePath))
         {
-            string json = File.ReadAllText(path);
+            string json = File.ReadAllText(filePath);
             CurrentData = JsonUtility.FromJson<SaveData>(json);
         }
         else
@@ -32,22 +41,38 @@ public static class SaveSystem
         return CurrentData;
     }
 
+    public static SaveData LoadPreferredSlot()
+    {
+        return LoadSlot(PlayerPrefs.GetInt(PreferredSlotKey, 1));
+    }
+
+    public static void SetPreferredSlot(int slot)
+    {
+        PlayerPrefs.SetInt(PreferredSlotKey, slot);
+        PlayerPrefs.Save();
+    }
+
     public static void SaveCurrentSlot()
     {
-        if (CurrentData == null) CurrentData = new SaveData(ActiveSlot);
+        if (CurrentData == null)
+        {
+            CurrentData = new SaveData(ActiveSlot);
+        }
 
-        CurrentData.lastSavedDate = System.DateTime.Now.ToString("yyyy-MM-dd HH:mm");
+        CurrentData.UpdateLastSavedDate();
         string json = JsonUtility.ToJson(CurrentData, true);
-        File.WriteAllText(GetFilePath(ActiveSlot), json);
+        File.WriteAllText(GetSaveFilePath(ActiveSlot), json);
     }
 
     public static void DeleteSlot(int slot)
     {
-        string path = GetFilePath(slot);
-        if (File.Exists(path))
+        string filePath = GetSaveFilePath(slot);
+
+        if (File.Exists(filePath))
         {
-            File.Delete(path);
+            File.Delete(filePath);
         }
+
         if (ActiveSlot == slot)
         {
             CurrentData = new SaveData(slot);
@@ -56,12 +81,16 @@ public static class SaveSystem
 
     public static void UnlockNextLevel(int completedLevelIndex)
     {
-        if (CurrentData == null) LoadSlot(ActiveSlot);
-
-        int nextLevel = completedLevelIndex + 1;
-        if (nextLevel > CurrentData.highestUnlockedLevel)
+        if (CurrentData == null)
         {
-            CurrentData.highestUnlockedLevel = nextLevel;
+            LoadSlot(ActiveSlot);
+        }
+
+        int nextLevelIndex = completedLevelIndex + 1;
+
+        if (nextLevelIndex > CurrentData.highestUnlockedLevel)
+        {
+            CurrentData.highestUnlockedLevel = nextLevelIndex;
             SaveCurrentSlot();
         }
     }

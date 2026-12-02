@@ -1,11 +1,12 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public class MenuGamepadSelector : MonoBehaviour
 {
-    [Header("Botón inicial al abrir este panel")]
-    [SerializeField] private Selectable defaultSelectedButton;
+    [FormerlySerializedAs("defaultSelectedButton")]
+    [SerializeField] private Selectable _defaultSelectedButton;
 
     private void OnEnable()
     {
@@ -14,11 +15,10 @@ public class MenuGamepadSelector : MonoBehaviour
 
     public void SelectDefaultButton()
     {
-        if (defaultSelectedButton == null || EventSystem.current == null)
+        if (_defaultSelectedButton == null || EventSystem.current == null)
             return;
 
-        // Limpiar selección previa y forzar el foco en el botón de este menú
         EventSystem.current.SetSelectedGameObject(null);
-        defaultSelectedButton.Select();
+        _defaultSelectedButton.Select();
     }
 }

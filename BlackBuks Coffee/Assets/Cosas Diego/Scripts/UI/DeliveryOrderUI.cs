@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 
 public class DeliveryOrderUI : MonoBehaviour
@@ -13,454 +15,496 @@ public class DeliveryOrderUI : MonoBehaviour
         Y
     }
 
-    [System.Serializable]
-    public class CustomerComboGuideUI
+    [Serializable]
+    public class ComboGuideRow
     {
         public GameObject rowRoot;
         public TextMeshProUGUI customerNameText;
-        public Image[] buttonIcons = new Image[4]; // Hasta 4 iconos de botón (LT, RT, X, Y)
+        public Image[] buttonIcons = new Image[4];
     }
 
-    [Header("Panel de entrega")]
-    [SerializeField] private GameObject deliveryPanel;
+    private const KeyCode GamepadConfirmButton = KeyCode.JoystickButton0;
+    private const KeyCode GamepadBackButton = KeyCode.JoystickButton1;
+    private const KeyCode GamepadXButton = KeyCode.JoystickButton2;
+    private const KeyCode GamepadYButton = KeyCode.JoystickButton3;
+    private const KeyCode GamepadLeftBumperButton = KeyCode.JoystickButton4;
+    private const KeyCode GamepadRightBumperButton = KeyCode.JoystickButton5;
+    private const string LeftTriggerAxisName = "LT";
+    private const string RightTriggerAxisName = "RT";
+    private const float TriggerPressThreshold = 0.5f;
+    private const int MaxComboLength = 4;
 
-    [Header("Elementos de la interfaz (Teclado)")]
-    [SerializeField] private TMP_InputField customerNameInput;
-    [SerializeField] private TextMeshProUGUI statusText;
-    [SerializeField] private Button confirmButton;
+    private static readonly Dictionary<string, ComboButton[]> ComboByCustomerName =
+        new Dictionary<string, ComboButton[]>
+        {
+            { "Michelle", new[] { ComboButton.LT, ComboButton.RT, ComboButton.X, ComboButton.Y } },
+            { "Omar", new[] { ComboButton.RT, ComboButton.RT } },
+            { "Aime", new[] { ComboButton.LT, ComboButton.LT } },
+            { "Mateo", new[] { ComboButton.X, ComboButton.X, ComboButton.Y } },
+            { "Diego", new[] { ComboButton.Y, ComboButton.Y } },
+            { "Daniel", new[] { ComboButton.LT, ComboButton.X, ComboButton.X } },
+            { "Valentina", new[] { ComboButton.RT, ComboButton.Y, ComboButton.X } },
+            { "Carlos", new[] { ComboButton.X, ComboButton.Y, ComboButton.LT } },
+            { "Elena", new[] { ComboButton.Y, ComboButton.X, ComboButton.RT } },
+            { "Andres", new[] { ComboButton.LT, ComboButton.Y, ComboButton.Y } }
+        };
 
-    [Header("Elementos de la interfaz (Control Xbox - Combos GTA)")]
-    [SerializeField] private GameObject gamepadComboContainer;
-    [SerializeField] private TextMeshProUGUI currentComboSequenceText;
-    [SerializeField] private CustomerComboGuideUI[] comboGuideRows;
+    [FormerlySerializedAs("deliveryPanel")]
+    [SerializeField] private GameObject _deliveryPanel;
+    [FormerlySerializedAs("customerNameInput")]
+    [SerializeField] private TMP_InputField _customerNameInput;
+    [FormerlySerializedAs("statusText")]
+    [SerializeField] private TextMeshProUGUI _statusText;
+    [FormerlySerializedAs("confirmButton")]
+    [SerializeField] private Button _confirmButton;
+    [FormerlySerializedAs("gamepadComboContainer")]
+    [SerializeField] private GameObject _gamepadComboContainer;
+    [FormerlySerializedAs("currentComboSequenceText")]
+    [SerializeField] private TextMeshProUGUI _comboSequenceText;
+    [FormerlySerializedAs("comboGuideRows")]
+    [SerializeField] private ComboGuideRow[] _comboGuideRows;
+    [FormerlySerializedAs("ltSprite")]
+    [SerializeField] private Sprite _leftTriggerSprite;
+    [FormerlySerializedAs("rtSprite")]
+    [SerializeField] private Sprite _rightTriggerSprite;
+    [FormerlySerializedAs("xSprite")]
+    [SerializeField] private Sprite _xButtonSprite;
+    [FormerlySerializedAs("ySprite")]
+    [SerializeField] private Sprite _yButtonSprite;
+    [FormerlySerializedAs("autoConfirmOnComboMatch")]
+    [SerializeField] private bool _autoConfirmOnComboMatch = true;
 
-    [Header("Sprites de Botones Xbox")]
-    [SerializeField] private Sprite ltSprite;
-    [SerializeField] private Sprite rtSprite;
-    [SerializeField] private Sprite xSprite;
-    [SerializeField] private Sprite ySprite;
-
-    [Header("Opciones de Combo")]
-    [Tooltip("Si está activo, al completar el combo del cliente se entrega el pedido automáticamente sin tener que presionar A.")]
-    [SerializeField] private bool autoConfirmOnComboMatch = true;
+    private readonly List<ComboButton> _enteredCombo = new List<ComboButton>();
 
     private OrderTable _currentTable;
     private OrderTable.StoredOrder _currentOrder;
-    public static bool IsOpen { get; private set; }
-    public static int LastFrameClosed { get; private set; }
-
-    // Combos únicos por cliente (ninguno es prefijo de otro)
-    private readonly Dictionary<string, ComboButton[]> _customerCombos = new Dictionary<string, ComboButton[]>
-    {
-        { "Michelle",  new[] { ComboButton.LT, ComboButton.RT, ComboButton.X, ComboButton.Y } },
-        { "Omar",      new[] { ComboButton.RT, ComboButton.RT } },
-        { "Aime",      new[] { ComboButton.LT, ComboButton.LT } },
-        { "Mateo",     new[] { ComboButton.X,  ComboButton.X,  ComboButton.Y } },
-        { "Diego",     new[] { ComboButton.Y,  ComboButton.Y } },
-        { "Daniel",    new[] { ComboButton.LT, ComboButton.X,  ComboButton.X } },
-        { "Valentina", new[] { ComboButton.RT, ComboButton.Y,  ComboButton.X } },
-        { "Carlos",    new[] { ComboButton.X,  ComboButton.Y,  ComboButton.LT } },
-        { "Elena",     new[] { ComboButton.Y,  ComboButton.X,  ComboButton.RT } },
-        { "Andres",    new[] { ComboButton.LT, ComboButton.Y,  ComboButton.Y } }
-    };
-
-    private readonly List<ComboButton> _enteredCombo = new List<ComboButton>();
     private string _matchedCustomerName = "";
+    private bool _wasLeftTriggerDown;
+    private bool _wasRightTriggerDown;
 
-    // Control de flanco para gatillos analógicos LT / RT
-    private bool _ltWasDown;
-    private bool _rtWasDown;
+    public static bool IsOpen { get; private set; }
+    public static int LastClosedFrame { get; private set; }
 
     private void Awake()
     {
-        if (deliveryPanel != null)
-            deliveryPanel.SetActive(false);
-
-        if (confirmButton != null)
-            confirmButton.onClick.AddListener(ConfirmOrder);
-
-        if (customerNameInput != null)
+        if (_deliveryPanel != null)
         {
-            customerNameInput.onValueChanged.AddListener(UpdateNamePreview);
-            customerNameInput.onSubmit.AddListener(HandleSubmit);
+            _deliveryPanel.SetActive(false);
         }
 
-        BuildComboGuideUI();
+        if (_confirmButton != null)
+        {
+            _confirmButton.onClick.AddListener(ConfirmOrder);
+        }
+
+        if (_customerNameInput != null)
+        {
+            _customerNameInput.onValueChanged.AddListener(UpdateNamePreview);
+            _customerNameInput.onSubmit.AddListener(HandleNameSubmitted);
+        }
+
+        PopulateComboGuide();
     }
 
     private void OnEnable()
     {
         if (InputDeviceDetector.Instance != null)
+        {
             InputDeviceDetector.Instance.OnDeviceChanged += HandleDeviceChanged;
+        }
     }
 
     private void OnDisable()
     {
         if (InputDeviceDetector.Instance != null)
+        {
             InputDeviceDetector.Instance.OnDeviceChanged -= HandleDeviceChanged;
+        }
     }
 
     private void OnDestroy()
     {
         IsOpen = false;
 
-        if (confirmButton != null)
-            confirmButton.onClick.RemoveListener(ConfirmOrder);
-
-        if (customerNameInput != null)
+        if (_confirmButton != null)
         {
-            customerNameInput.onValueChanged.RemoveListener(UpdateNamePreview);
-            customerNameInput.onSubmit.RemoveListener(HandleSubmit);
+            _confirmButton.onClick.RemoveListener(ConfirmOrder);
         }
-    }
 
-    private void BuildComboGuideUI()
-    {
-        if (comboGuideRows == null) return;
-
-        int index = 0;
-        foreach (var entry in _customerCombos)
+        if (_customerNameInput != null)
         {
-            if (index >= comboGuideRows.Length) break;
-
-            CustomerComboGuideUI row = comboGuideRows[index];
-            if (row != null && row.rowRoot != null)
-            {
-                row.rowRoot.SetActive(true);
-                if (row.customerNameText != null)
-                    row.customerNameText.text = entry.Key;
-
-                ComboButton[] sequence = entry.Value;
-                for (int i = 0; i < row.buttonIcons.Length; i++)
-                {
-                    if (row.buttonIcons[i] == null) continue;
-
-                    if (i < sequence.Length)
-                    {
-                        row.buttonIcons[i].gameObject.SetActive(true);
-                        row.buttonIcons[i].sprite = GetSpriteForButton(sequence[i]);
-                    }
-                    else
-                    {
-                        row.buttonIcons[i].gameObject.SetActive(false);
-                    }
-                }
-            }
-            index++;
+            _customerNameInput.onValueChanged.RemoveListener(UpdateNamePreview);
+            _customerNameInput.onSubmit.RemoveListener(HandleNameSubmitted);
         }
-    }
-
-    private Sprite GetSpriteForButton(ComboButton btn)
-    {
-        switch (btn)
-        {
-            case ComboButton.LT: return ltSprite;
-            case ComboButton.RT: return rtSprite;
-            case ComboButton.X: return xSprite;
-            case ComboButton.Y: return ySprite;
-            default: return null;
-        }
-    }
-
-    public void OpenForOrder(OrderTable table, OrderTable.StoredOrder order)
-    {
-        if (deliveryPanel == null || table == null || order == null)
-            return;
-
-        _currentTable = table;
-        _currentOrder = order;
-        _enteredCombo.Clear();
-        _matchedCustomerName = "";
-
-        deliveryPanel.SetActive(true);
-        IsOpen = true;
-
-        bool usingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
-        ApplyInputModeUI(usingGamepad);
-    }
-
-    private void HandleDeviceChanged(bool usingGamepad)
-    {
-        if (!IsOpen) return;
-        ApplyInputModeUI(usingGamepad);
-    }
-
-    private void ApplyInputModeUI(bool usingGamepad)
-    {
-        if (customerNameInput != null)
-            customerNameInput.gameObject.SetActive(!usingGamepad);
-
-        if (gamepadComboContainer != null)
-            gamepadComboContainer.SetActive(usingGamepad);
-
-        if (usingGamepad)
-        {
-            UpdateComboFeedbackUI();
-        }
-        else
-        {
-            if (customerNameInput != null)
-            {
-                customerNameInput.text = "";
-                customerNameInput.ActivateInputField();
-                customerNameInput.Select();
-            }
-
-            if (statusText != null)
-                statusText.text = "Escribe el nombre del cliente.";
-        }
-    }
-
-    public void ClosePanel()
-    {
-        if (deliveryPanel != null)
-            deliveryPanel.SetActive(false);
-
-        LastFrameClosed = Time.frameCount;
-        IsOpen = false;
-
-        _currentTable = null;
-        _currentOrder = null;
-        _enteredCombo.Clear();
-        _matchedCustomerName = "";
-    }
-
-    private void UpdateNamePreview(string enteredName)
-    {
-        if (statusText == null)
-            return;
-
-        statusText.text = string.IsNullOrWhiteSpace(enteredName)
-            ? "Escribe el nombre del cliente."
-            : "Cliente: " + enteredName;
-    }
-
-    private void HandleSubmit(string enteredName)
-    {
-        ConfirmOrder();
     }
 
     private void Update()
     {
-        if (deliveryPanel == null || !deliveryPanel.activeSelf)
+        if (_deliveryPanel == null || !_deliveryPanel.activeSelf)
             return;
 
-        bool usingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
-
-        if (usingGamepad)
+        if (IsUsingGamepad())
         {
             HandleGamepadComboInput();
         }
         else
         {
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                ClosePanel();
-                return;
-            }
+            HandleKeyboardInput();
+        }
+    }
 
-            if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+    public void OpenForOrder(OrderTable table, OrderTable.StoredOrder order)
+    {
+        if (_deliveryPanel == null || table == null || order == null)
+            return;
+
+        _currentTable = table;
+        _currentOrder = order;
+        ResetCombo();
+
+        _deliveryPanel.SetActive(true);
+        IsOpen = true;
+
+        ApplyInputModeUI(IsUsingGamepad());
+    }
+
+    public void ClosePanel()
+    {
+        if (_deliveryPanel != null)
+        {
+            _deliveryPanel.SetActive(false);
+        }
+
+        LastClosedFrame = Time.frameCount;
+        IsOpen = false;
+
+        _currentTable = null;
+        _currentOrder = null;
+        ResetCombo();
+    }
+
+    private bool IsUsingGamepad()
+    {
+        return InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
+    }
+
+    private void SetStatusText(string message)
+    {
+        if (_statusText != null)
+        {
+            _statusText.text = message;
+        }
+    }
+
+    private void ResetCombo()
+    {
+        _enteredCombo.Clear();
+        _matchedCustomerName = "";
+    }
+
+    private void PopulateComboGuide()
+    {
+        if (_comboGuideRows == null)
+            return;
+
+        int rowIndex = 0;
+
+        foreach (KeyValuePair<string, ComboButton[]> entry in ComboByCustomerName)
+        {
+            if (rowIndex >= _comboGuideRows.Length)
+                break;
+
+            FillComboGuideRow(_comboGuideRows[rowIndex], entry.Key, entry.Value);
+            rowIndex++;
+        }
+    }
+
+    private void FillComboGuideRow(ComboGuideRow row, string customerName, ComboButton[] sequence)
+    {
+        if (row == null || row.rowRoot == null)
+            return;
+
+        row.rowRoot.SetActive(true);
+
+        if (row.customerNameText != null)
+        {
+            row.customerNameText.text = customerName;
+        }
+
+        for (int i = 0; i < row.buttonIcons.Length; i++)
+        {
+            if (row.buttonIcons[i] == null)
+                continue;
+
+            bool hasButtonAtIndex = i < sequence.Length;
+            row.buttonIcons[i].gameObject.SetActive(hasButtonAtIndex);
+
+            if (hasButtonAtIndex)
             {
-                ConfirmOrder();
+                row.buttonIcons[i].sprite = GetSpriteForButton(sequence[i]);
             }
         }
     }
 
-    private void HandleGamepadComboInput()
+    private Sprite GetSpriteForButton(ComboButton button)
     {
-        ComboButton? pressedButton = ReadComboButtonDown();
-
-        if (pressedButton.HasValue)
+        switch (button)
         {
-            _enteredCombo.Add(pressedButton.Value);
-            EvaluateComboMatch();
-            UpdateComboFeedbackUI();
+            case ComboButton.LT:
+                return _leftTriggerSprite;
+            case ComboButton.RT:
+                return _rightTriggerSprite;
+            case ComboButton.X:
+                return _xButtonSprite;
+            case ComboButton.Y:
+                return _yButtonSprite;
+            default:
+                return null;
+        }
+    }
 
-            if (autoConfirmOnComboMatch && !string.IsNullOrEmpty(_matchedCustomerName))
-            {
-                ConfirmOrder();
-            }
+    private void HandleDeviceChanged(bool isUsingGamepad)
+    {
+        if (!IsOpen)
+            return;
+
+        ApplyInputModeUI(isUsingGamepad);
+    }
+
+    private void ApplyInputModeUI(bool isUsingGamepad)
+    {
+        if (_customerNameInput != null)
+        {
+            _customerNameInput.gameObject.SetActive(!isUsingGamepad);
+        }
+
+        if (_gamepadComboContainer != null)
+        {
+            _gamepadComboContainer.SetActive(isUsingGamepad);
+        }
+
+        if (isUsingGamepad)
+        {
+            UpdateComboFeedback();
             return;
         }
 
-        // Botón B: Borrar último botón del combo o cerrar el panel si está vacío
-        if (Input.GetKeyDown(KeyCode.JoystickButton1))
+        if (_customerNameInput != null)
         {
-            if (_enteredCombo.Count > 0)
-            {
-                _enteredCombo.RemoveAt(_enteredCombo.Count - 1);
-                EvaluateComboMatch();
-                UpdateComboFeedbackUI();
-            }
-            else
-            {
-                ClosePanel();
-            }
+            _customerNameInput.text = "";
+            _customerNameInput.ActivateInputField();
+            _customerNameInput.Select();
+        }
+
+        SetStatusText("Type the customer name.");
+    }
+
+    private void UpdateNamePreview(string enteredName)
+    {
+        SetStatusText(string.IsNullOrWhiteSpace(enteredName)
+            ? "Type the customer name."
+            : "Customer: " + enteredName);
+    }
+
+    private void HandleNameSubmitted(string enteredName)
+    {
+        ConfirmOrder();
+    }
+
+    private void HandleKeyboardInput()
+    {
+        if (Input.GetKeyDown(KeyCode.Escape))
+        {
+            ClosePanel();
             return;
         }
 
-        // Botón A: Confirmar manualmente (si autoConfirmOnComboMatch está desactivado)
-        if (Input.GetKeyDown(KeyCode.JoystickButton0) && !string.IsNullOrEmpty(_matchedCustomerName))
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
         {
             ConfirmOrder();
         }
     }
 
-    private ComboButton? ReadComboButtonDown()
+    private void HandleGamepadComboInput()
     {
-        // 1. Botones digitales X e Y
-        if (Input.GetKeyDown(KeyCode.JoystickButton2)) return ComboButton.X;
-        if (Input.GetKeyDown(KeyCode.JoystickButton3)) return ComboButton.Y;
+        ComboButton? pressedButton = ReadPressedComboButton();
 
-        // 2. Gatillos LT y RT (con detección de flanco para que cuenten una sola pulsación)
-        bool ltDown = IsLeftTriggerPressed() || Input.GetKey(KeyCode.JoystickButton4); // Respaldo con LB
-        bool rtDown = IsRightTriggerPressed() || Input.GetKey(KeyCode.JoystickButton5); // Respaldo con RB
+        if (pressedButton.HasValue)
+        {
+            _enteredCombo.Add(pressedButton.Value);
+            UpdateMatchedCustomerName();
+            UpdateComboFeedback();
 
-        bool ltJustPressed = ltDown && !_ltWasDown;
-        bool rtJustPressed = rtDown && !_rtWasDown;
+            if (_autoConfirmOnComboMatch && !string.IsNullOrEmpty(_matchedCustomerName))
+            {
+                ConfirmOrder();
+            }
 
-        _ltWasDown = ltDown;
-        _rtWasDown = rtDown;
+            return;
+        }
 
-        if (ltJustPressed) return ComboButton.LT;
-        if (rtJustPressed) return ComboButton.RT;
+        if (Input.GetKeyDown(GamepadBackButton))
+        {
+            RemoveLastComboButtonOrClose();
+            return;
+        }
+
+        if (Input.GetKeyDown(GamepadConfirmButton) && !string.IsNullOrEmpty(_matchedCustomerName))
+        {
+            ConfirmOrder();
+        }
+    }
+
+    private void RemoveLastComboButtonOrClose()
+    {
+        if (_enteredCombo.Count == 0)
+        {
+            ClosePanel();
+            return;
+        }
+
+        _enteredCombo.RemoveAt(_enteredCombo.Count - 1);
+        UpdateMatchedCustomerName();
+        UpdateComboFeedback();
+    }
+
+    private ComboButton? ReadPressedComboButton()
+    {
+        if (Input.GetKeyDown(GamepadXButton)) return ComboButton.X;
+        if (Input.GetKeyDown(GamepadYButton)) return ComboButton.Y;
+
+        bool isLeftTriggerDown = IsTriggerPressed(LeftTriggerAxisName) || Input.GetKey(GamepadLeftBumperButton);
+        bool isRightTriggerDown = IsTriggerPressed(RightTriggerAxisName) || Input.GetKey(GamepadRightBumperButton);
+
+        bool wasLeftTriggerJustPressed = isLeftTriggerDown && !_wasLeftTriggerDown;
+        bool wasRightTriggerJustPressed = isRightTriggerDown && !_wasRightTriggerDown;
+
+        _wasLeftTriggerDown = isLeftTriggerDown;
+        _wasRightTriggerDown = isRightTriggerDown;
+
+        if (wasLeftTriggerJustPressed) return ComboButton.LT;
+        if (wasRightTriggerJustPressed) return ComboButton.RT;
 
         return null;
     }
 
-    private bool IsLeftTriggerPressed()
+    private bool IsTriggerPressed(string axisName)
     {
         try
         {
-            return Input.GetAxisRaw("LT") > 0.5f;
+            return Input.GetAxisRaw(axisName) > TriggerPressThreshold;
         }
-        catch
+        catch (ArgumentException)
         {
             return false;
         }
     }
 
-    private bool IsRightTriggerPressed()
-    {
-        try
-        {
-            return Input.GetAxisRaw("RT") > 0.5f;
-        }
-        catch
-        {
-            return false;
-        }
-    }
-
-    private void EvaluateComboMatch()
+    private void UpdateMatchedCustomerName()
     {
         _matchedCustomerName = "";
 
-        foreach (var entry in _customerCombos)
+        foreach (KeyValuePair<string, ComboButton[]> entry in ComboByCustomerName)
         {
-            ComboButton[] target = entry.Value;
-            if (target.Length != _enteredCombo.Count) continue;
-
-            bool exactMatch = true;
-            for (int i = 0; i < target.Length; i++)
-            {
-                if (target[i] != _enteredCombo[i])
-                {
-                    exactMatch = false;
-                    break;
-                }
-            }
-
-            if (exactMatch)
+            if (IsEnteredComboEqualTo(entry.Value))
             {
                 _matchedCustomerName = entry.Key;
                 return;
             }
         }
 
-        if (_enteredCombo.Count >= 4)
+        if (_enteredCombo.Count >= MaxComboLength)
         {
             _enteredCombo.Clear();
-            if (statusText != null)
-                statusText.text = "Combo incorrecto. Intenta de nuevo.";
+            SetStatusText("Wrong combo. Try again.");
         }
     }
 
-    private void UpdateComboFeedbackUI()
+    private bool IsEnteredComboEqualTo(ComboButton[] targetCombo)
     {
-        if (currentComboSequenceText != null)
+        if (targetCombo.Length != _enteredCombo.Count)
+            return false;
+
+        for (int i = 0; i < targetCombo.Length; i++)
         {
-            currentComboSequenceText.text = _enteredCombo.Count == 0
-                ? "Ingresa el combo del cliente..."
+            if (targetCombo[i] != _enteredCombo[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    private void UpdateComboFeedback()
+    {
+        if (_comboSequenceText != null)
+        {
+            _comboSequenceText.text = _enteredCombo.Count == 0
+                ? "Enter the customer combo..."
                 : string.Join(" - ", _enteredCombo);
         }
 
-        if (statusText != null)
+        if (_statusText == null)
+            return;
+
+        if (!string.IsNullOrEmpty(_matchedCustomerName))
         {
-            if (!string.IsNullOrEmpty(_matchedCustomerName))
-                statusText.text = $"¡Llamando a {_matchedCustomerName}!";
-            else if (_enteredCombo.Count > 0)
-                statusText.text = "Combo: " + string.Join(" + ", _enteredCombo) + "  (B: Borrar)";
-            else
-                statusText.text = "Ingresa el combo del cliente (B: Salir)";
+            _statusText.text = $"Calling {_matchedCustomerName}!";
+        }
+        else if (_enteredCombo.Count > 0)
+        {
+            _statusText.text = "Combo: " + string.Join(" + ", _enteredCombo) + "  (B: Delete)";
+        }
+        else
+        {
+            _statusText.text = "Enter the customer combo (B: Exit)";
         }
     }
 
     private void ConfirmOrder()
     {
-        if (deliveryPanel == null || !deliveryPanel.activeSelf)
+        if (_deliveryPanel == null || !_deliveryPanel.activeSelf)
             return;
 
         if (_currentTable == null || _currentOrder == null)
         {
-            if (statusText != null)
-                statusText.text = "No hay ningún pedido seleccionado.";
-
+            SetStatusText("No order selected.");
             return;
         }
 
-        bool usingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
-
-        string customerName = usingGamepad
-            ? _matchedCustomerName
-            : (customerNameInput != null ? customerNameInput.text.Trim() : "");
+        bool isUsingGamepad = IsUsingGamepad();
+        string customerName = ReadCustomerName(isUsingGamepad);
 
         if (string.IsNullOrWhiteSpace(customerName))
         {
-            if (statusText != null)
-                statusText.text = usingGamepad ? "Completa un combo válido." : "Debes escribir un nombre.";
-
+            SetStatusText(isUsingGamepad ? "Complete a valid combo." : "You must type a name.");
             return;
         }
 
-        bool assigned = _currentTable.TryAssignName(
-            _currentOrder,
-            customerName
-        );
-
-        if (assigned)
+        if (_currentTable.TryAssignCustomerName(_currentOrder, customerName))
         {
             ClosePanel();
+            return;
         }
-        else
-        {
-            if (statusText != null)
-            {
-                statusText.text = _currentTable.LastAssignmentMessage;
-            }
 
-            if (usingGamepad)
-            {
-                // Si el cliente del combo no está esperando en la tienda, limpiar el combo para intentar otro
-                _enteredCombo.Clear();
-                _matchedCustomerName = "";
-                UpdateComboFeedbackUI();
-            }
-            else if (customerNameInput != null)
-            {
-                customerNameInput.ActivateInputField();
-                customerNameInput.Select();
-            }
+        SetStatusText(_currentTable.LastAssignmentMessage);
+
+        if (isUsingGamepad)
+        {
+            ResetCombo();
+            UpdateComboFeedback();
         }
+        else if (_customerNameInput != null)
+        {
+            _customerNameInput.ActivateInputField();
+            _customerNameInput.Select();
+        }
+    }
+
+    private string ReadCustomerName(bool isUsingGamepad)
+    {
+        if (isUsingGamepad)
+            return _matchedCustomerName;
+
+        return _customerNameInput != null ? _customerNameInput.text.Trim() : "";
     }
 }

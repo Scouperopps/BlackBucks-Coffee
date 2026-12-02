@@ -1,9 +1,10 @@
+using System;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class LevelSelectionUI : MonoBehaviour
 {
-    [System.Serializable]
+    [Serializable]
     public struct LevelButtonData
     {
         public int levelIndex;
@@ -14,44 +15,47 @@ public class LevelSelectionUI : MonoBehaviour
 
     private void OnEnable()
     {
-        RefreshUI();
+        RefreshLevelButtons();
     }
 
     private void Start()
     {
-        SetupButtons();
-        RefreshUI();
+        RegisterButtonListeners();
+        RefreshLevelButtons();
     }
 
-    private void SetupButtons()
+    public void RefreshLevelButtons()
     {
-        for (int i = 0; i < _levelButtons.Length; i++)
+        if (_levelButtons == null)
+            return;
+
+        foreach (LevelButtonData buttonData in _levelButtons)
         {
-            if (_levelButtons[i].levelButton != null)
-            {
-                int cachedIndex = _levelButtons[i].levelIndex;
-                _levelButtons[i].levelButton.onClick.RemoveAllListeners();
-                _levelButtons[i].levelButton.onClick.AddListener(() => OnLevelSelected(cachedIndex));
-            }
+            if (buttonData.levelButton == null)
+                continue;
+
+            bool isUnlocked = LevelManager.Instance != null &&
+                              LevelManager.Instance.IsLevelUnlocked(buttonData.levelIndex);
+
+            buttonData.levelButton.interactable = isUnlocked;
         }
     }
 
-    public void RefreshUI()
+    private void RegisterButtonListeners()
     {
-        if (_levelButtons == null) return;
-
-        for (int i = 0; i < _levelButtons.Length; i++)
+        foreach (LevelButtonData buttonData in _levelButtons)
         {
-            if (_levelButtons[i].levelButton != null)
-            {
-                int index = _levelButtons[i].levelIndex;
-                bool isUnlocked = LevelManager.Instance != null && LevelManager.Instance.IsLevelUnlocked(index);
-                _levelButtons[i].levelButton.interactable = isUnlocked;
-            }
+            if (buttonData.levelButton == null)
+                continue;
+
+            int levelIndex = buttonData.levelIndex;
+
+            buttonData.levelButton.onClick.RemoveAllListeners();
+            buttonData.levelButton.onClick.AddListener(() => StartSelectedLevel(levelIndex));
         }
     }
 
-    private void OnLevelSelected(int levelIndex)
+    private void StartSelectedLevel(int levelIndex)
     {
         if (LevelManager.Instance != null)
         {

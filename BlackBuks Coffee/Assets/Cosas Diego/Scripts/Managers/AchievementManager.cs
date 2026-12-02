@@ -2,61 +2,59 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-[Serializable]
-public class AchievementData
+public class AchievementManager : Singleton<AchievementManager>
 {
-    public string id;
-    public string titleKey;       
-    public string descriptionKey; 
-    public Sprite icon;
-}
-
-public class AchievementManager : MonoBehaviour
-{
-    public static AchievementManager Instance { get; private set; }
+    private const string FirstLevelAchievementId = "FIRST_LEVEL_PASS";
+    private const string SecondLevelAchievementId = "SECOND_LEVEL_PASS";
+    private const string ThirdLevelAchievementId = "MASTER_BARISTA";
 
     [SerializeField] private List<AchievementData> _achievements = new List<AchievementData>();
+
     public List<AchievementData> Achievements => _achievements;
 
     public event Action<AchievementData> OnAchievementUnlocked;
 
-    private void Awake()
+    protected override bool PersistAcrossScenes => true;
+
+    public bool IsAchievementUnlocked(string achievementId)
     {
-        if (Instance == null)
+        if (SaveSystem.CurrentData == null)
         {
-            Instance = this;
-            DontDestroyOnLoad(gameObject);
+            SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
         }
-        else
+
+        return SaveSystem.CurrentData.unlockedAchievements.Contains(achievementId);
+    }
+
+    public void UnlockAchievement(string achievementId)
+    {
+        if (IsAchievementUnlocked(achievementId))
+            return;
+
+        SaveSystem.CurrentData.unlockedAchievements.Add(achievementId);
+        SaveSystem.SaveCurrentSlot();
+
+        AchievementData unlockedAchievement = _achievements.Find(achievement => achievement.id == achievementId);
+
+        if (unlockedAchievement != null)
         {
-            Destroy(gameObject);
+            OnAchievementUnlocked?.Invoke(unlockedAchievement);
         }
     }
 
-    public bool IsAchievementUnlocked(string id)
+    public void CheckLevelAchievements(int completedLevelIndex)
     {
-        if (SaveSystem.CurrentData == null) SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
-        return SaveSystem.CurrentData.unlockedAchievements.Contains(id);
-    }
-
-    public void UnlockAchievement(string id)
-    {
-        if (IsAchievementUnlocked(id)) return;
-        
-            SaveSystem.CurrentData.unlockedAchievements.Add(id);
-            SaveSystem.SaveCurrentSlot();
-        
-            AchievementData unlockedData = _achievements.Find(a => a.id == id);
-            if (unlockedData != null)
-            {
-                OnAchievementUnlocked?.Invoke(unlockedData);
-            }
-    }
-
-    public void CheckLevelAchievements(int levelIndex)
-    {
-        if (levelIndex == 1) UnlockAchievement("FIRST_LEVEL_PASS");
-        if (levelIndex == 2) UnlockAchievement("SECOND_LEVEL_PASS");
-        if (levelIndex == 3) UnlockAchievement("MASTER_BARISTA");
+        switch (completedLevelIndex)
+        {
+            case 1:
+                UnlockAchievement(FirstLevelAchievementId);
+                break;
+            case 2:
+                UnlockAchievement(SecondLevelAchievementId);
+                break;
+            case 3:
+                UnlockAchievement(ThirdLevelAchievementId);
+                break;
+        }
     }
 }

@@ -1,30 +1,24 @@
 using UnityEngine;
 
-public class LevelManager : MonoBehaviour
+public class LevelManager : Singleton<LevelManager>
 {
-    private static LevelManager _instance;
-    public static LevelManager Instance => _instance;
+    private const int AlwaysUnlockedLevelIndex = 1;
 
-    private int _selectedLevelIndex = 0;
+    private int _selectedLevelIndex;
+
     public int SelectedLevelIndex => _selectedLevelIndex;
 
-    private void Awake()
-    {
-        if (_instance == null)
-        {
-            _instance = this;
-            DontDestroyOnLoad(gameObject);
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
+    protected override bool PersistAcrossScenes => true;
 
     public bool IsLevelUnlocked(int levelIndex)
     {
-        if (SaveSystem.CurrentData == null) SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
-        if (levelIndex <= 1) return true;
+        if (SaveSystem.CurrentData == null)
+        {
+            SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
+        }
+
+        if (levelIndex <= AlwaysUnlockedLevelIndex)
+            return true;
 
         return levelIndex <= SaveSystem.CurrentData.highestUnlockedLevel;
     }
@@ -33,7 +27,7 @@ public class LevelManager : MonoBehaviour
     {
         if (!IsLevelUnlocked(levelIndex))
         {
-            Debug.LogWarning($"[LevelManager] Nivel {levelIndex} bloqueado.");
+            Debug.LogWarning($"[LevelManager] Level {levelIndex} is locked.");
             return;
         }
 

@@ -1,11 +1,7 @@
 using UnityEngine;
 
-public class UIManager : MonoBehaviour
+public class UIManager : Singleton<UIManager>
 {
-    private static UIManager _instance;
-    public static UIManager Instance => _instance;
-
-    [Header("Paneles Principales")]
     [SerializeField] private GameObject _mainMenuPanel;
     [SerializeField] private GameObject _saveMenuPanel;
     [SerializeField] private GameObject _levelSelectionPanel;
@@ -15,90 +11,90 @@ public class UIManager : MonoBehaviour
     [SerializeField] private GameObject _tutorialPanel;
     [SerializeField] private GameObject _victoryPanel;
     [SerializeField] private GameObject _defeatPanel;
-
-    [Header("Paneles Adicionales")]
     [SerializeField] private GameObject _achievementsPanel;
     [SerializeField] private GameObject _creditsPanel;
 
-    private void Awake()
-    {
-        if (_instance == null) _instance = this;
-        else Destroy(gameObject);
-    }
-
-    public void DisplayPanelByState(GameState state)
+    public void DisplayPanelsForState(GameState state)
     {
         HideAllPanels();
 
         switch (state)
         {
             case GameState.MainMenu:
-                if (_mainMenuPanel != null) _mainMenuPanel.SetActive(true);
+                SetPanelActive(_mainMenuPanel, true);
                 break;
 
             case GameState.SaveMenu:
-                if (_saveMenuPanel != null) _saveMenuPanel.SetActive(true);
+                SetPanelActive(_saveMenuPanel, true);
                 break;
 
             case GameState.LevelSelection:
-                if (_levelSelectionPanel != null) _levelSelectionPanel.SetActive(true);
+                SetPanelActive(_levelSelectionPanel, true);
                 break;
 
             case GameState.Playing:
-                if (_gameUIPanel != null) _gameUIPanel.SetActive(true);
+                SetPanelActive(_gameUIPanel, true);
                 break;
 
             case GameState.Paused:
-                if (_gameUIPanel != null) _gameUIPanel.SetActive(true);
-                if (_pausePanel != null) _pausePanel.SetActive(true);
+                SetPanelActive(_gameUIPanel, true);
+                SetPanelActive(_pausePanel, true);
                 break;
 
             case GameState.Settings:
-                if (_settingsPanel != null) _settingsPanel.SetActive(true);
+                SetPanelActive(_settingsPanel, true);
                 break;
 
             case GameState.Tutorial:
-                if (_gameUIPanel != null) _gameUIPanel.SetActive(true);
-                if (_tutorialPanel != null) _tutorialPanel.SetActive(true);
+                SetPanelActive(_gameUIPanel, true);
+                SetPanelActive(_tutorialPanel, true);
                 break;
 
             case GameState.Victory:
-                if (_victoryPanel != null) _victoryPanel.SetActive(true);
+                SetPanelActive(_victoryPanel, true);
                 break;
 
             case GameState.Defeat:
-                if (_defeatPanel != null) _defeatPanel.SetActive(true);
+                SetPanelActive(_defeatPanel, true);
                 break;
         }
     }
 
-    public void ShowAchievementsPanel(bool show)
+    public void SetAchievementsPanelActive(bool isActive)
     {
-        if (_achievementsPanel != null) _achievementsPanel.SetActive(show);
+        SetPanelActive(_achievementsPanel, isActive);
     }
 
-    public void ShowCreditsPanel(bool show)
+    public void SetCreditsPanelActive(bool isActive)
     {
-        if (_creditsPanel != null) _creditsPanel.SetActive(show);
+        SetPanelActive(_creditsPanel, isActive);
     }
 
-    public void ShowSaveMenuPanel(bool show)
+    public void SetSaveMenuPanelActive(bool isActive)
     {
-        if (_saveMenuPanel != null) _saveMenuPanel.SetActive(show);
+        SetPanelActive(_saveMenuPanel, isActive);
     }
 
     private void HideAllPanels()
     {
-        if (_mainMenuPanel != null) _mainMenuPanel.SetActive(false);
-        if (_saveMenuPanel != null) _saveMenuPanel.SetActive(false);
-        if (_levelSelectionPanel != null) _levelSelectionPanel.SetActive(false);
-        if (_gameUIPanel != null) _gameUIPanel.SetActive(false);
-        if (_pausePanel != null) _pausePanel.SetActive(false);
-        if (_settingsPanel != null) _settingsPanel.SetActive(false);
-        if (_tutorialPanel != null) _tutorialPanel.SetActive(false);
-        if (_victoryPanel != null) _victoryPanel.SetActive(false);
-        if (_defeatPanel != null) _defeatPanel.SetActive(false);
-        if (_achievementsPanel != null) _achievementsPanel.SetActive(false);
-        if (_creditsPanel != null) _creditsPanel.SetActive(false);
+        GameObject[] allPanels =
+        {
+            _mainMenuPanel, _saveMenuPanel, _levelSelectionPanel, _gameUIPanel,
+            _pausePanel, _settingsPanel, _tutorialPanel, _victoryPanel,
+            _defeatPanel, _achievementsPanel, _creditsPanel
+        };
+
+        foreach (GameObject panel in allPanels)
+        {
+            SetPanelActive(panel, false);
+        }
+    }
+
+    private void SetPanelActive(GameObject panel, bool isActive)
+    {
+        if (panel != null)
+        {
+            panel.SetActive(isActive);
+        }
     }
 }

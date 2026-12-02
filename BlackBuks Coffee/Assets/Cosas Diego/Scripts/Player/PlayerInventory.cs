@@ -1,73 +1,72 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 public class PlayerInventory : MonoBehaviour
 {
-    [Header("Capacidad e Inventario")]
-    [SerializeField] private int maxCapacity = 3;
-    [SerializeField] private float stackOffset = 0.4f;
+    [FormerlySerializedAs("maxCapacity")]
+    [SerializeField] private int _maxCapacity = 3;
+    [FormerlySerializedAs("stackOffset")]
+    [SerializeField] private float _stackOffset = 0.4f;
+    [FormerlySerializedAs("sphereHolder")]
+    [SerializeField] private Transform _sphereHolder;
+    [FormerlySerializedAs("redSpherePrefab")]
+    [SerializeField] private GameObject _redSpherePrefab;
+    [FormerlySerializedAs("blueSpherePrefab")]
+    [SerializeField] private GameObject _blueSpherePrefab;
+    [FormerlySerializedAs("greenSpherePrefab")]
+    [SerializeField] private GameObject _greenSpherePrefab;
 
-    [Header("Visuales")]
-    [SerializeField] private Transform sphereHolder;
-    [SerializeField] private GameObject redSpherePrefab;
-    [SerializeField] private GameObject blueSpherePrefab;
-    [SerializeField] private GameObject greenSpherePrefab;
+    private readonly List<SphereColor> _carriedSpheres = new List<SphereColor>();
+    private readonly List<GameObject> _sphereVisuals = new List<GameObject>();
 
-    private readonly List<SphereColor> carriedSpheres = new List<SphereColor>();
-    private readonly List<GameObject> spawnedVisuals = new List<GameObject>();
+    public IReadOnlyList<SphereColor> CarriedSpheres => _carriedSpheres;
 
-    public bool HasSphere() => carriedSpheres.Count > 0;
+    public bool HasAnySphere() => _carriedSpheres.Count > 0;
 
-    public bool IsFull() => carriedSpheres.Count >= maxCapacity;
-
-    public IReadOnlyList<SphereColor> CarriedSpheres => carriedSpheres;
+    public bool IsInventoryFull() => _carriedSpheres.Count >= _maxCapacity;
 
     public bool TryAddSphere(SphereColor color)
     {
-        if (IsFull())
+        if (IsInventoryFull())
         {
-            Debug.Log("Inventario lleno. No puedes llevar más esferas.");
+            Debug.Log("Inventory full. You cannot carry more spheres.");
             return false;
         }
 
-        carriedSpheres.Add(color);
-
+        _carriedSpheres.Add(color);
         CreateSphereVisual(color);
 
-        Debug.Log(
-            $"Has recogido una esfera {color}. " +
-            $"Llevas ({carriedSpheres.Count}/{maxCapacity})"
-        );
+        Debug.Log($"Picked up a {color} sphere. Carrying ({_carriedSpheres.Count}/{_maxCapacity})");
 
         return true;
     }
 
     public bool TryRemoveSphere(SphereColor color)
     {
-        int index = carriedSpheres.IndexOf(color);
+        int sphereIndex = _carriedSpheres.IndexOf(color);
 
-        if (index < 0)
+        if (sphereIndex < 0)
             return false;
 
-        carriedSpheres.RemoveAt(index);
+        _carriedSpheres.RemoveAt(sphereIndex);
 
-        DestroySphereVisualAt(index);
+        DestroySphereVisualAt(sphereIndex);
+        RealignSphereVisuals();
 
-        RealignVisuals();
-
-        Debug.Log($"Has entregado la esfera {color}");
+        Debug.Log($"Delivered the {color} sphere.");
 
         return true;
     }
 
     public void RemoveAllSpheres()
     {
-        if (carriedSpheres.Count == 0)
+        if (_carriedSpheres.Count == 0)
             return;
 
-        carriedSpheres.Clear();
+        _carriedSpheres.Clear();
 
-        foreach (GameObject visual in spawnedVisuals)
+        foreach (GameObject visual in _sphereVisuals)
         {
             if (visual != null)
             {
@@ -75,47 +74,42 @@ public class PlayerInventory : MonoBehaviour
             }
         }
 
-        spawnedVisuals.Clear();
+        _sphereVisuals.Clear();
 
-        Debug.Log("Has tirado todas las esferas.");
+        Debug.Log("Dropped all spheres.");
     }
 
     private void CreateSphereVisual(SphereColor color)
     {
         GameObject prefab = GetSpherePrefab(color);
 
-        if (prefab == null || sphereHolder == null)
+        if (prefab == null || _sphereHolder == null)
             return;
 
-        GameObject visual = Instantiate(
-            prefab,
-            sphereHolder
-        );
+        GameObject visual = Instantiate(prefab, _sphereHolder);
 
-        visual.transform.localPosition = Vector3.up * (spawnedVisuals.Count * stackOffset);
+        visual.transform.localPosition = Vector3.up * (_sphereVisuals.Count * _stackOffset);
+        visual.transform.localRotation = Quaternion.identity;
 
-        visual.transform.localRotation =  Quaternion.identity;
-
-        spawnedVisuals.Add(visual);
+        _sphereVisuals.Add(visual);
     }
 
-    private void DestroySphereVisualAt(int index)
+    private void DestroySphereVisualAt(int visualIndex)
     {
-        if (index >= 0 && index < spawnedVisuals.Count)
-        {
-            Destroy(spawnedVisuals[index]);
+        if (visualIndex < 0 || visualIndex >= _sphereVisuals.Count)
+            return;
 
-            spawnedVisuals.RemoveAt(index);
-        }
+        Destroy(_sphereVisuals[visualIndex]);
+        _sphereVisuals.RemoveAt(visualIndex);
     }
 
-    private void RealignVisuals()
+    private void RealignSphereVisuals()
     {
-        for (int i = 0; i < spawnedVisuals.Count; i++)
+        for (int i = 0; i < _sphereVisuals.Count; i++)
         {
-            if (spawnedVisuals[i] != null)
+            if (_sphereVisuals[i] != null)
             {
-                spawnedVisuals[i].transform.localPosition = Vector3.up * (i * stackOffset);
+                _sphereVisuals[i].transform.localPosition = Vector3.up * (i * _stackOffset);
             }
         }
     }
@@ -125,14 +119,11 @@ public class PlayerInventory : MonoBehaviour
         switch (color)
         {
             case SphereColor.Red:
-                return redSpherePrefab;
-
+                return _redSpherePrefab;
             case SphereColor.Blue:
-                return blueSpherePrefab;
-
+                return _blueSpherePrefab;
             case SphereColor.Green:
-                return greenSpherePrefab;
-
+                return _greenSpherePrefab;
             default:
                 return null;
         }

@@ -1,41 +1,30 @@
 using System;
 using UnityEngine;
 
-public class ReputationManager : MonoBehaviour
+public class ReputationManager : Singleton<ReputationManager>
 {
-    private static ReputationManager _instance;
-    public static ReputationManager Instance => _instance;
+    private const float StartingReputationRatio = 0.5f;
+    private const float AngryCustomerPenalty = 20f;
 
     [SerializeField] private float _maxReputation = 100f;
+
     private float _currentReputation;
 
     public event Action<float, float> OnReputationChanged;
     public event Action OnReputationDepleted;
 
-    private void Awake()
-    {
-        if (_instance == null)
-        {
-            _instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
-
     private void Start()
     {
-        _currentReputation = _maxReputation * 0.5f;
+        _currentReputation = _maxReputation * StartingReputationRatio;
         OnReputationChanged?.Invoke(_currentReputation, _maxReputation);
     }
 
-    public void ProcessCustomerLeftAngry()
+    public void ApplyAngryCustomerPenalty()
     {
-        ModifyReputation(-20f);
+        ChangeReputation(-AngryCustomerPenalty);
     }
 
-    private void ModifyReputation(float amount)
+    private void ChangeReputation(float amount)
     {
         _currentReputation = Mathf.Clamp(_currentReputation + amount, 0f, _maxReputation);
         OnReputationChanged?.Invoke(_currentReputation, _maxReputation);
