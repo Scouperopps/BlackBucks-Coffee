@@ -7,12 +7,27 @@ public class CustomerOrderDisplay : MonoBehaviour
 {
     private static readonly float[] StarScoreThresholds = { 21f, 41f, 61f, 81f };
 
+    [Header("Pedido")]
     [SerializeField] private Transform _orderContainer;
     [SerializeField] private GameObject _colorIconPrefab;
+
+    [Header("Sprites de los Pedidos")]
     [SerializeField] private Sprite _coffeeSprite;
     [SerializeField] private Sprite _milkshakeSprite;
     [SerializeField] private Sprite _cupcakeSprite;
+
+    [Header("Nombre del cliente (Teclado)")]
     [SerializeField] private TextMeshProUGUI _customerNameText;
+
+    [Header("Combo del cliente (Control Xbox)")]
+    [SerializeField] private GameObject _comboContainer;
+    [SerializeField] private Image[] _comboButtonIcons = new Image[4];
+    [SerializeField] private Sprite _leftTriggerSprite;
+    [SerializeField] private Sprite _rightTriggerSprite;
+    [SerializeField] private Sprite _xButtonSprite;
+    [SerializeField] private Sprite _yButtonSprite;
+
+    [Header("Estrellas de Puntuación")]
     [SerializeField] private GameObject[] _starIcons;
 
     private readonly List<GameObject> _activeIcons = new List<GameObject>(4);
@@ -20,6 +35,8 @@ public class CustomerOrderDisplay : MonoBehaviour
 
     private bool _isNameInitiallyActive;
     private int _displayedStarCount = -1;
+    private string _currentCustomerName;
+    private bool _hasCustomerAssigned;
 
     private void Awake()
     {
@@ -28,7 +45,28 @@ public class CustomerOrderDisplay : MonoBehaviour
             _isNameInitiallyActive = _customerNameText.gameObject.activeSelf;
         }
 
+        if (_comboContainer != null)
+        {
+            _comboContainer.SetActive(false);
+        }
+
         DestroyPlaceholderIcons();
+    }
+
+    private void OnEnable()
+    {
+        if (InputDeviceDetector.Instance != null)
+        {
+            InputDeviceDetector.Instance.OnDeviceChanged += HandleDeviceChanged;
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (InputDeviceDetector.Instance != null)
+        {
+            InputDeviceDetector.Instance.OnDeviceChanged -= HandleDeviceChanged;
+        }
     }
 
     public void ShowOrder(IReadOnlyList<SphereColor> order)
@@ -47,20 +85,28 @@ public class CustomerOrderDisplay : MonoBehaviour
 
     public void ShowCustomerName(string customerName)
     {
-        if (_customerNameText == null)
-            return;
+        _currentCustomerName = customerName;
+        _hasCustomerAssigned = true;
 
-        _customerNameText.text = customerName;
-        _customerNameText.gameObject.SetActive(true);
+        bool isUsingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
+        RefreshIdentityDisplay(isUsingGamepad);
     }
 
     public void ResetDisplay()
     {
         ReleaseActiveIcons();
 
+        _currentCustomerName = null;
+        _hasCustomerAssigned = false;
+
         if (_customerNameText != null)
         {
             _customerNameText.gameObject.SetActive(_isNameInitiallyActive);
+        }
+
+        if (_comboContainer != null)
+        {
+            _comboContainer.SetActive(false);
         }
 
         _displayedStarCount = -1;
@@ -84,6 +130,73 @@ public class CustomerOrderDisplay : MonoBehaviour
             {
                 _starIcons[i].SetActive(i < activeStarCount);
             }
+        }
+    }
+
+    private void HandleDeviceChanged(bool isUsingGamepad)
+    {
+        if (!_hasCustomerAssigned)
+            return;
+
+        RefreshIdentityDisplay(isUsingGamepad);
+    }
+
+    private void RefreshIdentityDisplay(bool isUsingGamepad)
+    {
+        if (_customerNameText != null)
+        {
+            _customerNameText.text = _currentCustomerName;
+            _customerNameText.gameObject.SetActive(!isUsingGamepad);
+        }
+
+        if (_comboContainer != null)
+        {
+            _comboContainer.SetActive(isUsingGamepad);
+        }
+
+        if (isUsingGamepad)
+        {
+            ApplyComboIcons(_currentCustomerName);
+        }
+    }
+
+    private void ApplyComboIcons(string customerName)
+    {
+        if (_comboButtonIcons == null || string.IsNullOrEmpty(customerName))
+            return;
+
+        if (!DeliveryOrderUI.ComboByCustomerName.TryGetValue(customerName, out DeliveryOrderUI.ComboButton[] sequence))
+            return;
+
+        for (int i = 0; i < _comboButtonIcons.Length; i++)
+        {
+            if (_comboButtonIcons[i] == null)
+                continue;
+
+            bool hasButton = i < sequence.Length;
+            _comboButtonIcons[i].gameObject.SetActive(hasButton);
+
+            if (hasButton)
+            {
+                _comboButtonIcons[i].sprite = GetSpriteForComboButton(sequence[i]);
+            }
+        }
+    }
+
+    private Sprite GetSpriteForComboButton(DeliveryOrderUI.ComboButton button)
+    {
+        switch (button)
+        {
+            case DeliveryOrderUI.ComboButton.LT:
+                return _leftTriggerSprite;
+            case DeliveryOrderUI.ComboButton.RT:
+                return _rightTriggerSprite;
+            case DeliveryOrderUI.ComboButton.X:
+                return _xButtonSprite;
+            case DeliveryOrderUI.ComboButton.Y:
+                return _yButtonSprite;
+            default:
+                return null;
         }
     }
 

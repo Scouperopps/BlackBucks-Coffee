@@ -34,7 +34,7 @@ public class DeliveryOrderUI : MonoBehaviour
     private const float TriggerPressThreshold = 0.5f;
     private const int MaxComboLength = 4;
 
-    private static readonly Dictionary<string, ComboButton[]> ComboByCustomerName =
+    public static readonly Dictionary<string, ComboButton[]> ComboByCustomerName =
         new Dictionary<string, ComboButton[]>
         {
             { "Michelle", new[] { ComboButton.LT, ComboButton.RT, ComboButton.X, ComboButton.Y } },
