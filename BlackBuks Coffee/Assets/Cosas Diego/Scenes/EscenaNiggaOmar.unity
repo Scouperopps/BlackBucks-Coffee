@@ -607,6 +607,52 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _sphereColor: 0
+--- !u!1 &47806481
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 47806483}
+  - component: {fileID: 47806482}
+  m_Layer: 0
+  m_Name: GameObject
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &47806482
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 47806481}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a9114d41150b2d4cb02beadafcfd062, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _isVisible: 1
+  _showOnlyInDevelopmentBuilds: 1
+--- !u!4 &47806483
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 47806481}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -24.438225, y: -71.17996, z: 134.06013}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &49182618
 GameObject:
   m_ObjectHideFlags: 0
@@ -3733,7 +3779,7 @@ MonoBehaviour:
     maxItemsPerOrder: 3
     waves:
     - waveName: 1
-      customerCount: 1
+      customerCount: 10
       secondsBetweenSpawns: 10
   - levelName: 2
     shiftDurationSeconds: 3
@@ -3741,7 +3787,7 @@ MonoBehaviour:
     maxItemsPerOrder: 3
     waves:
     - waveName: 2
-      customerCount: 2
+      customerCount: 15
       secondsBetweenSpawns: 10
   - levelName: 3
     shiftDurationSeconds: 3
@@ -3749,8 +3795,8 @@ MonoBehaviour:
     maxItemsPerOrder: 3
     waves:
     - waveName: 3
-      customerCount: 3
-      secondsBetweenSpawns: 1
+      customerCount: 20
+      secondsBetweenSpawns: 10
   _secondsBetweenWaves: 3
   _spawnTimeJitterRatio: 0.2
   _customerPoolPrewarmCount: 6
@@ -8200,6 +8246,53 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 513239270}
   m_CullTransparentMesh: 1
+--- !u!1 &520339786
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 520339788}
+  - component: {fileID: 520339787}
+  m_Layer: 0
+  m_Name: GameObject (1)
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &520339787
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 520339786}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 878d224d91dbd9e4782904f4e6307eea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _targetCamera: {fileID: 1169660465}
+  _forceWindowedTargetAspect: 1
+  _antiAliasingSamples: 4
+--- !u!4 &520339788
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 520339786}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -24.438225, y: -71.17996, z: 134.06013}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &521215375
 GameObject:
   m_ObjectHideFlags: 0
@@ -54166,3 +54259,5 @@ SceneRoots:
   - {fileID: 585701504}
   - {fileID: 1492689779}
   - {fileID: 111359285}
+  - {fileID: 47806483}
+  - {fileID: 520339788}
