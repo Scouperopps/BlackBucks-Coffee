@@ -1,3 +1,5 @@
+using UnityEngine;
+
 public class LevelManager : Singleton<LevelManager>
 {
     private const int AlwaysUnlockedLevelNumber = 1;
@@ -32,15 +34,80 @@ public class LevelManager : Singleton<LevelManager>
         _selectedLevelIndex = levelNumber;
         LevelSelectionState.SelectedLevelNumber = levelNumber;
 
+        BeginSelectedLevel();
+    }
+
+    public void RestartSelectedLevel()
+    {
+        BeginSelectedLevel();
+    }
+
+    private void BeginSelectedLevel()
+    {
+        ResetLevelScene();
+
         if (WaveManager.Instance != null)
         {
-            WaveManager.Instance.ResetLevelState();
-            WaveManager.Instance.StartLevel(levelNumber);
+            WaveManager.Instance.StartLevel(_selectedLevelIndex);
         }
 
         if (GameManager.Instance != null)
         {
             GameManager.Instance.StartGame();
+        }
+    }
+
+    private void ResetLevelScene()
+    {
+        if (WaveManager.Instance != null)
+        {
+            WaveManager.Instance.ResetLevelState();
+        }
+
+        if (CustomerManager.Instance != null)
+        {
+            CustomerManager.Instance.ClearAllCustomers();
+        }
+
+        if (ScoreManager.Instance != null)
+        {
+            ScoreManager.Instance.ResetScore();
+        }
+
+        if (ReputationManager.Instance != null)
+        {
+            ReputationManager.Instance.ResetReputation();
+        }
+
+        ResetPlayerAndStations();
+    }
+
+    private void ResetPlayerAndStations()
+    {
+        DeliveryOrderUI deliveryOrderUI = FindFirstObjectByType<DeliveryOrderUI>();
+
+        if (deliveryOrderUI != null && DeliveryOrderUI.IsOpen)
+        {
+            deliveryOrderUI.ClosePanel();
+        }
+
+        foreach (OrderTable orderTable in FindObjectsByType<OrderTable>(FindObjectsSortMode.None))
+        {
+            orderTable.ClearStoredOrders();
+        }
+
+        PlayerInventory playerInventory = FindFirstObjectByType<PlayerInventory>();
+
+        if (playerInventory != null)
+        {
+            playerInventory.RemoveAllSpheres();
+        }
+
+        PlayerMovement playerMovement = FindFirstObjectByType<PlayerMovement>();
+
+        if (playerMovement != null)
+        {
+            playerMovement.ResetToSpawnPoint();
         }
     }
 }

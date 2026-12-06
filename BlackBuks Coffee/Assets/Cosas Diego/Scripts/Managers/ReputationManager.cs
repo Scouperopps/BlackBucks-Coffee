@@ -15,6 +15,11 @@ public class ReputationManager : Singleton<ReputationManager>
 
     private void Start()
     {
+        ResetReputation();
+    }
+
+    public void ResetReputation()
+    {
         _currentReputation = _maxReputation * StartingReputationRatio;
         OnReputationChanged?.Invoke(_currentReputation, _maxReputation);
     }

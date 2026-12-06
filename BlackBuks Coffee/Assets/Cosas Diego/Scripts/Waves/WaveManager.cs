@@ -21,6 +21,7 @@ public class WaveManager : Singleton<WaveManager>
     [SerializeField] private int _customerPoolPrewarmCount = 6;
 
     private readonly Stack<Customer> _customerPool = new Stack<Customer>();
+    private readonly List<Customer> _activeCustomers = new List<Customer>();
 
     private Coroutine _levelRoutine;
     private System.Action<Customer> _releaseCustomerHandler;
@@ -88,10 +89,29 @@ public class WaveManager : Singleton<WaveManager>
             _levelRoutine = null;
         }
 
+        RecycleActiveCustomers();
+
         _hasLevelStarted = false;
         _activeCustomerCount = 0;
         _angryCustomerCount = 0;
         _haveAllWavesSpawned = false;
+    }
+
+    private void RecycleActiveCustomers()
+    {
+        for (int i = _activeCustomers.Count - 1; i >= 0; i--)
+        {
+            Customer customer = _activeCustomers[i];
+
+            if (customer == null)
+                continue;
+
+            customer.OnCustomerLeft -= HandleCustomerLeft;
+            ReleaseCustomerToPool(customer);
+        }
+
+        _activeCustomers.Clear();
+        Customer.NotifyStateChanged();
     }
 
     private IEnumerator RunLevelRoutine(LevelData level)
@@ -158,6 +178,7 @@ public class WaveManager : Singleton<WaveManager>
         }
 
         customer.OnCustomerLeft += HandleCustomerLeft;
+        _activeCustomers.Add(customer);
         _activeCustomerCount++;
     }
 
@@ -203,6 +224,7 @@ public class WaveManager : Singleton<WaveManager>
     private void HandleCustomerLeft(Customer customer, bool wasSatisfied)
     {
         customer.OnCustomerLeft -= HandleCustomerLeft;
+        _activeCustomers.Remove(customer);
         _activeCustomerCount--;
         OnCustomerResolved?.Invoke(wasSatisfied);
 

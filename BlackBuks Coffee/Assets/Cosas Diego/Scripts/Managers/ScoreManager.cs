@@ -4,6 +4,11 @@ public class ScoreManager : Singleton<ScoreManager>
 
     public float TotalScore => _totalScore;
 
+    public void ResetScore()
+    {
+        _totalScore = 0f;
+    }
+
     public void AddScore(float points)
     {
         _totalScore += points;

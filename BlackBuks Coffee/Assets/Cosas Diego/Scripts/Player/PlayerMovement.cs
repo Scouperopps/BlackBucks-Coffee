@@ -15,10 +15,14 @@ public class PlayerMovement : MonoBehaviour
 
     private CharacterController _characterController;
     private Transform _transform;
+    private Vector3 _spawnPosition;
+    private Quaternion _spawnRotation;
 
     private void Awake()
     {
         _transform = transform;
+        _spawnPosition = _transform.position;
+        _spawnRotation = _transform.rotation;
         _characterController = GetComponent<CharacterController>();
 
         if (_cameraTransform == null)
@@ -33,6 +37,13 @@ public class PlayerMovement : MonoBehaviour
             return;
 
         MoveRelativeToCamera();
+    }
+
+    public void ResetToSpawnPoint()
+    {
+        _characterController.enabled = false;
+        _transform.SetPositionAndRotation(_spawnPosition, _spawnRotation);
+        _characterController.enabled = true;
     }
 
     private bool CanMove()

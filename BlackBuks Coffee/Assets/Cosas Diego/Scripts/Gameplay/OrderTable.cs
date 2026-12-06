@@ -24,6 +24,12 @@ public class OrderTable : MonoBehaviour, IInteractable
 
     public string LastAssignmentMessage { get; private set; } = "";
 
+    public void ClearStoredOrders()
+    {
+        _storedOrders.Clear();
+        LastAssignmentMessage = "";
+    }
+
     public string GetInteractionText()
     {
         return "Deposit order";

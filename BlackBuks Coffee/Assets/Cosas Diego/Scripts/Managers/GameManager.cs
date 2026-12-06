@@ -230,6 +230,12 @@ public class GameManager : Singleton<GameManager>
 
     public void RestartGame()
     {
+        if (LevelManager.Instance != null)
+        {
+            LevelManager.Instance.RestartSelectedLevel();
+            return;
+        }
+
         SetGameState(GameState.Playing);
         ReloadActiveScene();
     }

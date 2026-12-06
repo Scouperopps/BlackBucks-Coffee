@@ -59,6 +59,11 @@ public class Customer : MonoBehaviour
 
     public static int StateVersion { get; private set; }
 
+    public static void NotifyStateChanged()
+    {
+        StateVersion++;
+    }
+
     private void Awake()
     {
         _transform = transform;
