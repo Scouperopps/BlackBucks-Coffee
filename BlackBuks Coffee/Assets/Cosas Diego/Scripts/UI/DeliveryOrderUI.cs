@@ -145,12 +145,19 @@ public class DeliveryOrderUI : MonoBehaviour
         if (!IsOpen)
             return;
 
+        if (!GameManager.IsGameplayActiveNow)
+        {
+            ClosePanel();
+            return;
+        }
+
         if (IsUsingGamepad())
         {
             HandleGamepadComboInput();
         }
         else
         {
+            KeepInputFieldFocused();
             HandleKeyboardInput();
         }
     }
@@ -197,7 +204,17 @@ public class DeliveryOrderUI : MonoBehaviour
     {
         return InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
     }
+    private void KeepInputFieldFocused()
+    {
+        if (_customerNameInput == null)
+            return;
 
+        if (!_customerNameInput.isFocused)
+        {
+            _customerNameInput.ActivateInputField();
+            _customerNameInput.Select();
+        }
+    }
     private void SetStatusText(string message)
     {
         if (_statusText != null)
