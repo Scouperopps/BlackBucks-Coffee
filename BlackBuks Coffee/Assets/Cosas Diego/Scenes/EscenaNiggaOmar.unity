@@ -3830,6 +3830,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   _instructionText: {fileID: 49182620}
+  _progressText: {fileID: 0}
   _nextButton: {fileID: 1463828476}
   _skipButton: {fileID: 1234265719}
 --- !u!114 &163516551
@@ -5287,13 +5288,13 @@ MonoBehaviour:
   m_MultiSelect: 0
   m_Options:
     m_Options:
-    - m_Text: High
+    - m_Text: Low
       m_Image: {fileID: 0}
       m_Color: {r: 1, g: 1, b: 1, a: 1}
     - m_Text: Medium
       m_Image: {fileID: 0}
       m_Color: {r: 1, g: 1, b: 1, a: 1}
-    - m_Text: Low
+    - m_Text: High
       m_Image: {fileID: 0}
       m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_OnValueChanged:
@@ -35023,8 +35024,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a5220ecf88651df4caa2a484d4eeba72, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _stepToComplete: 1
-  _requiresInteraction: 0
 --- !u!54 &1703038069
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -38757,7 +38756,11 @@ MonoBehaviour:
   _customerSpawnPoint: {fileID: 474501964}
   _registerPoint: {fileID: 1703038066}
   _exitPoint: {fileID: 1750320611}
-  _autoRedirectOnComplete: 1
+  _tutorialCustomerNames:
+  - Daniel
+  - Omar
+  - Mateo
+  _lockMovementUntilFirstCustomerArrives: 1
   _autoRedirectDelay: 3.5
 --- !u!1 &1907815224
 GameObject:

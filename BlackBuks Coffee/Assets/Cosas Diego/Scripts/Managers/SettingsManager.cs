@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.Audio;
 using UnityEngine.UI;
 
@@ -135,33 +137,46 @@ public class SettingsManager : Singleton<SettingsManager>
 
     public void SetGraphicsQuality(int qualityIndex)
     {
+        if (qualityIndex < LowQualityIndex || qualityIndex > HighQualityIndex)
+            return;
+
+        ApplyRenderPipelineQuality(qualityIndex);
+
+        QualitySettings.anisotropicFiltering = qualityIndex == LowQualityIndex
+            ? AnisotropicFiltering.Disable
+            : AnisotropicFiltering.Enable;
+
+        PlayerPrefs.SetInt(QualityPreferenceKey, qualityIndex);
+    }
+
+    private void ApplyRenderPipelineQuality(int qualityIndex)
+    {
+        UniversalRenderPipelineAsset pipelineAsset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+
+        if (pipelineAsset == null)
+        {
+            GameLog.Warning("[SettingsManager] The active render pipeline is not URP, so the quality preset was not applied.");
+            return;
+        }
+
         switch (qualityIndex)
         {
             case LowQualityIndex:
-                QualitySettings.antiAliasing = 0;
-                QualitySettings.shadows = ShadowQuality.Disable;
-                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
-                QualitySettings.pixelLightCount = 1;
+                pipelineAsset.msaaSampleCount = 1;
+                pipelineAsset.renderScale = 0.85f;
+                pipelineAsset.shadowDistance = 20f;
                 break;
             case MediumQualityIndex:
-                QualitySettings.antiAliasing = 2;
-                QualitySettings.shadows = ShadowQuality.HardOnly;
-                QualitySettings.shadowResolution = ShadowResolution.Medium;
-                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
-                QualitySettings.pixelLightCount = 2;
+                pipelineAsset.msaaSampleCount = 2;
+                pipelineAsset.renderScale = 1f;
+                pipelineAsset.shadowDistance = 35f;
                 break;
             case HighQualityIndex:
-                QualitySettings.antiAliasing = 4;
-                QualitySettings.shadows = ShadowQuality.All;
-                QualitySettings.shadowResolution = ShadowResolution.High;
-                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-                QualitySettings.pixelLightCount = 4;
+                pipelineAsset.msaaSampleCount = 4;
+                pipelineAsset.renderScale = 1f;
+                pipelineAsset.shadowDistance = 60f;
                 break;
-            default:
-                return;
         }
-
-        PlayerPrefs.SetInt(QualityPreferenceKey, qualityIndex);
     }
 
     private void ApplyMixerVolume(string mixerParameter, float volume)
