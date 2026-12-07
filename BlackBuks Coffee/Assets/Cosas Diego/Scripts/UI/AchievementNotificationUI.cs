@@ -64,6 +64,11 @@ public class AchievementNotificationUI : MonoBehaviour
             AchievementData achievement = _notificationQueue.Dequeue();
             ApplyAchievementContent(achievement);
 
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlaySoundEffect(SoundEffect.AchievementUnlocked);
+            }
+
             yield return FadeCanvasGroupRoutine(0f, 1f);
             yield return new WaitForSecondsRealtime(_displayDuration);
             yield return FadeCanvasGroupRoutine(1f, 0f);

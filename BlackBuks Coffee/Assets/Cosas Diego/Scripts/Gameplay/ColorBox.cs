@@ -20,10 +20,29 @@ public class ColorBox : MonoBehaviour, IInteractable
 
         bool wasSphereAdded = interactingInventory.TryAddSphere(_sphereColor);
 
+        PlayInteractionFeedback(wasSphereAdded);
+
         if (wasSphereAdded && TutorialManager.Instance != null)
         {
             TutorialManager.Instance.CompleteStep(TutorialStep.PrepareCoffee);
         }
+    }
+
+    private void PlayInteractionFeedback(bool wasSphereAdded)
+    {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySoundEffect(wasSphereAdded ? SoundEffect.PickUpItem : SoundEffect.InventoryFull);
+        }
+
+        if (FeedbackManager.Instance == null)
+            return;
+
+        Color burstColor = wasSphereAdded
+            ? FeedbackManager.Instance.GetSphereColor(_sphereColor)
+            : FeedbackManager.Instance.FailureColor;
+
+        FeedbackManager.Instance.PlayBurst(transform.position, burstColor);
     }
 
     public string GetInteractionText()

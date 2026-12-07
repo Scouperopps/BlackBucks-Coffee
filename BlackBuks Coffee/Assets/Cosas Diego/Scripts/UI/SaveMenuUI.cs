@@ -5,6 +5,9 @@ using UnityEngine.UI;
 
 public class SaveMenuUI : MonoBehaviour
 {
+    private const float SecondsPerMinute = 60f;
+    private const float MinutesPerHour = 60f;
+
     [Serializable]
     public struct SlotCardUI
     {
@@ -17,12 +20,25 @@ public class SaveMenuUI : MonoBehaviour
     }
 
     [SerializeField] private SlotCardUI[] _slotCards;
+    [SerializeField] private bool _continueFromCheckpointOnSelect = true;
 
     private bool _areListenersRegistered;
+    private bool _isSubscribedToLanguage;
 
     private void OnEnable()
     {
+        SubscribeToLanguageChanges();
         RefreshSlotCards();
+    }
+
+    private void OnDisable()
+    {
+        if (_isSubscribedToLanguage && LocalizationManager.Instance != null)
+        {
+            LocalizationManager.Instance.OnLanguageChanged -= RefreshSlotCards;
+        }
+
+        _isSubscribedToLanguage = false;
     }
 
     public void RefreshSlotCards()
@@ -46,27 +62,54 @@ public class SaveMenuUI : MonoBehaviour
         }
     }
 
+    private void SubscribeToLanguageChanges()
+    {
+        if (_isSubscribedToLanguage || LocalizationManager.Instance == null)
+            return;
+
+        LocalizationManager.Instance.OnLanguageChanged += RefreshSlotCards;
+        _isSubscribedToLanguage = true;
+    }
+
+    private string GetText(string key, string fallbackText, params object[] arguments)
+    {
+        if (LocalizationManager.Instance == null)
+            return string.Format(fallbackText, arguments);
+
+        return LocalizationManager.Instance.GetFormattedText(key, fallbackText, arguments);
+    }
+
+    private string FormatPlayTime(float playTimeSeconds)
+    {
+        int totalMinutes = Mathf.FloorToInt(playTimeSeconds / SecondsPerMinute);
+        int hours = Mathf.FloorToInt(totalMinutes / MinutesPerHour);
+        int minutes = totalMinutes % (int)MinutesPerHour;
+
+        return hours > 0 ? $"{hours}h {minutes:00}m" : $"{minutes}m";
+    }
+
     private void UpdateCardTexts(SlotCardUI card, SaveData slotData)
     {
         if (card.slotTitleText != null)
         {
-            card.slotTitleText.text = $"Slot {card.slotIndex}";
+            card.slotTitleText.text = GetText("txt_slot", "Slot {0}", card.slotIndex);
         }
 
-        bool hasProgress = slotData != null &&
-                           (slotData.highestUnlockedLevel > 1 || slotData.unlockedAchievements.Count > 0);
+        bool hasProgress = slotData != null && slotData.HasProgress();
 
         if (card.progressText != null)
         {
             card.progressText.text = hasProgress
-                ? $"Highest Level: {slotData.highestUnlockedLevel}"
-                : "New / Empty Game";
+                ? GetText("txt_highest_level", "Highest Level: {0}", slotData.highestUnlockedLevel) + "\n" +
+                  GetText("txt_play_time", "Play time: {0}", FormatPlayTime(slotData.playTimeSeconds)) + "\n" +
+                  GetText("txt_total_score", "Total score: {0}", Mathf.RoundToInt(slotData.totalScoreEarned))
+                : GetText("txt_empty_game", "New / Empty Game");
         }
 
         if (card.dateText != null)
         {
             card.dateText.text = hasProgress
-                ? (string.IsNullOrEmpty(slotData.lastSavedDate) ? "Saved Game" : slotData.lastSavedDate)
+                ? (string.IsNullOrEmpty(slotData.lastSavedDate) ? GetText("txt_saved_game", "Saved Game") : slotData.lastSavedDate)
                 : "-- / -- / ----";
         }
 
@@ -104,7 +147,15 @@ public class SaveMenuUI : MonoBehaviour
     private void SelectSlot(int slotIndex)
     {
         SaveSystem.SetPreferredSlot(slotIndex);
-        SaveSystem.LoadSlot(slotIndex);
+        SaveData slotData = SaveSystem.LoadSlot(slotIndex);
+
+        bool canContinueFromCheckpoint = _continueFromCheckpointOnSelect &&
+                                         slotData != null &&
+                                         slotData.hasCheckpoint &&
+                                         LevelManager.Instance != null;
+
+        if (canContinueFromCheckpoint && LevelManager.Instance.TryContinueFromCheckpoint())
+            return;
 
         if (GameManager.Instance != null)
         {

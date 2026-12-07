@@ -63,19 +63,19 @@ public class OrderTable : MonoBehaviour, IInteractable
 
         if (order == null || !_storedOrders.Contains(order))
         {
-            LastAssignmentMessage = "The order is no longer available.";
+            LastAssignmentMessage = GetMessage("msg_order_unavailable", "The order is no longer available.");
             return false;
         }
 
         if (!string.IsNullOrWhiteSpace(order.assignedCustomerName))
         {
-            LastAssignmentMessage = "This order already has a name.";
+            LastAssignmentMessage = GetMessage("msg_order_already_named", "This order already has a name.");
             return false;
         }
 
         if (string.IsNullOrWhiteSpace(customerName))
         {
-            LastAssignmentMessage = "Type the customer name.";
+            LastAssignmentMessage = GetMessage("msg_type_customer_name", "Type the customer name.");
             return false;
         }
 
@@ -89,7 +89,7 @@ public class OrderTable : MonoBehaviour, IInteractable
 
         if (customer == null)
         {
-            LastAssignmentMessage = "No customer with that name is waiting.";
+            LastAssignmentMessage = GetMessage("msg_no_customer_with_name", "No customer with that name is waiting.");
             return false;
         }
 
@@ -101,7 +101,7 @@ public class OrderTable : MonoBehaviour, IInteractable
         CustomerManager.Instance.RemoveCustomerFromWaitingList(customer);
         customer.CallToOrderTable(transform);
 
-        LastAssignmentMessage = $"Order assigned to {customer.CustomerName}.";
+        LastAssignmentMessage = GetMessage("msg_order_assigned", "Order assigned to {0}.", customer.CustomerName);
         GameLog.Info(LastAssignmentMessage);
 
         return true;
@@ -125,11 +125,35 @@ public class OrderTable : MonoBehaviour, IInteractable
 
         _storedOrders.Add(newOrder);
 
+        PlayFeedback(SoundEffect.DepositOrder, true);
+
         GameLog.Info(
             $"Order deposited. Spheres: {string.Join(" + ", newOrder.sphereColors)}. " +
             $"Stored orders: {_storedOrders.Count}");
 
         OpenNamingPanel(newOrder);
+    }
+
+    private string GetMessage(string key, string fallbackText, params object[] arguments)
+    {
+        if (LocalizationManager.Instance == null)
+            return string.Format(fallbackText, arguments);
+
+        return LocalizationManager.Instance.GetFormattedText(key, fallbackText, arguments);
+    }
+
+    private void PlayFeedback(SoundEffect effect, bool isPositive)
+    {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySoundEffect(effect);
+        }
+
+        if (FeedbackManager.Instance == null)
+            return;
+
+        Color burstColor = isPositive ? FeedbackManager.Instance.SuccessColor : FeedbackManager.Instance.FailureColor;
+        FeedbackManager.Instance.PlayBurst(transform.position, burstColor);
     }
 
     private void OpenNamingPanel(StoredOrder order)
@@ -153,6 +177,7 @@ public class OrderTable : MonoBehaviour, IInteractable
             _storedOrders.Remove(order);
 
             float scoreChange = isOrderCorrect ? CorrectOrderScoreBonus : WrongOrderScorePenalty;
+            PlayFeedback(isOrderCorrect ? SoundEffect.OrderCorrect : SoundEffect.OrderWrong, isOrderCorrect);
             arrivedCustomer.ChangeSatisfactionScore(scoreChange);
 
             GameLog.Info(

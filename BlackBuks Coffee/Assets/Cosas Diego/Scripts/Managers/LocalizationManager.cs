@@ -52,6 +52,27 @@ public class LocalizationManager : Singleton<LocalizationManager>
         return key;
     }
 
+    public string GetLocalizedTextOrDefault(string key, string fallbackText)
+    {
+        string localizedText = GetLocalizedText(key);
+
+        return string.IsNullOrEmpty(localizedText) || localizedText == key ? fallbackText : localizedText;
+    }
+
+    public string GetFormattedText(string key, string fallbackText, params object[] arguments)
+    {
+        string template = GetLocalizedTextOrDefault(key, fallbackText);
+
+        try
+        {
+            return string.Format(template, arguments);
+        }
+        catch (FormatException)
+        {
+            return template;
+        }
+    }
+
     private void LoadTranslationsFromCsv()
     {
         TextAsset csvFile = Resources.Load<TextAsset>(TranslationsResourceName);

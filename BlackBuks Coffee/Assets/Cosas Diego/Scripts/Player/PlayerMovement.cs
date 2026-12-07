@@ -46,6 +46,15 @@ public class PlayerMovement : MonoBehaviour
         _characterController.enabled = true;
     }
 
+    public float CurrentYRotation => _transform.eulerAngles.y;
+
+    public void TeleportTo(Vector3 position, float yRotation)
+    {
+        _characterController.enabled = false;
+        _transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yRotation, 0f));
+        _characterController.enabled = true;
+    }
+
     private bool CanMove()
     {
         if (DeliveryOrderUI.IsOpen)

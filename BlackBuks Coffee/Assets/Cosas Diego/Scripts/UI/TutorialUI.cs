@@ -5,6 +5,8 @@ using UnityEngine.UI;
 
 public class TutorialUI : MonoBehaviour
 {
+    private const string GamepadKeySuffix = "_gamepad";
+
     private static readonly Dictionary<TutorialStep, (string LocalizationKey, string FallbackText)> StepInstructions =
         new Dictionary<TutorialStep, (string, string)>
         {
@@ -38,8 +40,13 @@ public class TutorialUI : MonoBehaviour
     [SerializeField] private Button _nextButton;
     [SerializeField] private Button _skipButton;
 
+    private bool _isSubscribedToDevice;
+    private bool _isSubscribedToLanguage;
+
     private void OnEnable()
     {
+        SubscribeToTextChanges();
+
         if (TutorialManager.Instance != null)
         {
             TutorialManager.Instance.OnTutorialStepChanged += UpdateTutorialUI;
@@ -65,6 +72,47 @@ public class TutorialUI : MonoBehaviour
         {
             TutorialManager.Instance.OnTutorialStepChanged -= UpdateTutorialUI;
         }
+
+        if (_isSubscribedToDevice && InputDeviceDetector.Instance != null)
+        {
+            InputDeviceDetector.Instance.OnDeviceChanged -= HandleDeviceChanged;
+        }
+
+        if (_isSubscribedToLanguage && LocalizationManager.Instance != null)
+        {
+            LocalizationManager.Instance.OnLanguageChanged -= RefreshCurrentStep;
+        }
+
+        _isSubscribedToDevice = false;
+        _isSubscribedToLanguage = false;
+    }
+
+    private void HandleDeviceChanged(bool isUsingGamepad)
+    {
+        RefreshCurrentStep();
+    }
+
+    private void RefreshCurrentStep()
+    {
+        if (TutorialManager.Instance != null)
+        {
+            UpdateTutorialUI(TutorialManager.Instance.CurrentStep);
+        }
+    }
+
+    private void SubscribeToTextChanges()
+    {
+        if (!_isSubscribedToDevice && InputDeviceDetector.Instance != null)
+        {
+            InputDeviceDetector.Instance.OnDeviceChanged += HandleDeviceChanged;
+            _isSubscribedToDevice = true;
+        }
+
+        if (!_isSubscribedToLanguage && LocalizationManager.Instance != null)
+        {
+            LocalizationManager.Instance.OnLanguageChanged += RefreshCurrentStep;
+            _isSubscribedToLanguage = true;
+        }
     }
 
     private void UpdateTutorialUI(TutorialStep currentStep)
@@ -86,9 +134,24 @@ public class TutorialUI : MonoBehaviour
         if (_instructionText == null)
             return;
 
-        _instructionText.text = LocalizationManager.Instance != null
-            ? LocalizationManager.Instance.GetLocalizedText(localizationKey)
-            : fallbackText;
+        if (LocalizationManager.Instance == null)
+        {
+            _instructionText.text = fallbackText;
+            return;
+        }
+
+        bool isUsingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
+        string deviceKey = localizationKey + GamepadKeySuffix;
+        string localizedText = isUsingGamepad
+            ? LocalizationManager.Instance.GetLocalizedTextOrDefault(deviceKey, "")
+            : "";
+
+        if (string.IsNullOrEmpty(localizedText))
+        {
+            localizedText = LocalizationManager.Instance.GetLocalizedText(localizationKey);
+        }
+
+        _instructionText.text = localizedText;
     }
 
     private void HandleNextButtonClicked()

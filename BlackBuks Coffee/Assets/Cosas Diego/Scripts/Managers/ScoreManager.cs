@@ -1,3 +1,5 @@
+using UnityEngine;
+
 public class ScoreManager : Singleton<ScoreManager>
 {
     private float _totalScore;
@@ -7,6 +9,11 @@ public class ScoreManager : Singleton<ScoreManager>
     public void ResetScore()
     {
         _totalScore = 0f;
+    }
+
+    public void SetScore(float score)
+    {
+        _totalScore = Mathf.Max(0f, score);
     }
 
     public void AddScore(float points)

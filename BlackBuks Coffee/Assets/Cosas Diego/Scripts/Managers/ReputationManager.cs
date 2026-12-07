@@ -18,6 +18,14 @@ public class ReputationManager : Singleton<ReputationManager>
         ResetReputation();
     }
 
+    public float CurrentReputation => _currentReputation;
+
+    public void SetReputation(float reputation)
+    {
+        _currentReputation = Mathf.Clamp(reputation, 1f, _maxReputation);
+        OnReputationChanged?.Invoke(_currentReputation, _maxReputation);
+    }
+
     public void ResetReputation()
     {
         _currentReputation = _maxReputation * StartingReputationRatio;

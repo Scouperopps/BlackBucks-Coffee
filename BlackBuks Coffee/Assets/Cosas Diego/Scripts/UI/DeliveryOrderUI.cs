@@ -185,6 +185,14 @@ public class DeliveryOrderUI : MonoBehaviour
         ResetCombo();
     }
 
+    private string GetText(string key, string fallbackText, params object[] arguments)
+    {
+        if (LocalizationManager.Instance == null)
+            return string.Format(fallbackText, arguments);
+
+        return LocalizationManager.Instance.GetFormattedText(key, fallbackText, arguments);
+    }
+
     private bool IsUsingGamepad()
     {
         return InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
@@ -445,7 +453,7 @@ public class DeliveryOrderUI : MonoBehaviour
         if (_comboSequenceText != null)
         {
             _comboSequenceText.text = _enteredCombo.Count == 0
-                ? "Enter the customer combo..."
+                ? GetText("msg_enter_combo_hint", "Enter the customer combo...")
                 : string.Join(" - ", _enteredCombo);
         }
 
@@ -454,15 +462,15 @@ public class DeliveryOrderUI : MonoBehaviour
 
         if (!string.IsNullOrEmpty(_matchedCustomerName))
         {
-            _statusText.text = $"Calling {_matchedCustomerName}!";
+            _statusText.text = GetText("msg_calling_customer", "Calling {0}!", _matchedCustomerName);
         }
         else if (_enteredCombo.Count > 0)
         {
-            _statusText.text = "Combo: " + string.Join(" + ", _enteredCombo) + "  (B: Delete)";
+            _statusText.text = GetText("msg_combo_current", "Combo: {0}  (B: Delete)", string.Join(" + ", _enteredCombo));
         }
         else
         {
-            _statusText.text = "Enter the customer combo (B: Exit)";
+            _statusText.text = GetText("msg_enter_combo_exit", "Enter the customer combo (B: Exit)");
         }
     }
 

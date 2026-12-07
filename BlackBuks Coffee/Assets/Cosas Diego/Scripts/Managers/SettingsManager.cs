@@ -12,9 +12,19 @@ public class SettingsManager : Singleton<SettingsManager>
     private const string LanguagePreferenceKey = "LanguageIndex";
     private const string MasterVolumePreferenceKey = "MasterVolume";
     private const string MasterVolumeMixerParameter = "MasterVolumeParam";
+    private const string MusicVolumePreferenceKey = "MusicVolume";
+    private const string MusicVolumeMixerParameter = "MusicVolumeParam";
+    private const string SfxVolumePreferenceKey = "SfxVolume";
+    private const string SfxVolumeMixerParameter = "SfxVolumeParam";
+    private const string QualityPreferenceKey = "GraphicsQualityIndex";
     private const float MinimumVolume = 0.0001f;
     private const int DefaultRefreshRateIndex = 1;
     private const float DefaultMasterVolume = 0.8f;
+    private const float DefaultMusicVolume = 0.8f;
+    private const float DefaultSfxVolume = 0.8f;
+    private const int LowQualityIndex = 0;
+    private const int MediumQualityIndex = 1;
+    private const int HighQualityIndex = 2;
     private const int ConsoleTargetFrameRate = 60;
 
     [SerializeField] private AudioMixer _mainAudioMixer;
@@ -23,6 +33,9 @@ public class SettingsManager : Singleton<SettingsManager>
     [SerializeField] private TMP_Dropdown _screenModeDropdown;
     [SerializeField] private TMP_Dropdown _languageDropdown;
     [SerializeField] private Slider _volumeSlider;
+    [SerializeField] private Slider _musicVolumeSlider;
+    [SerializeField] private Slider _sfxVolumeSlider;
+    [SerializeField] private TMP_Dropdown _qualityDropdown;
 
     private readonly List<int> _availableRefreshRates = new List<int> { 30, 60, 120, 144, 240 };
     private Resolution[] _availableResolutions;
@@ -32,7 +45,9 @@ public class SettingsManager : Singleton<SettingsManager>
         PopulateRefreshRateDropdown();
         PopulateResolutionDropdown();
         PopulateScreenModeDropdown();
+        PopulateQualityDropdown();
         ApplySavedSettings();
+        RegisterControlListeners();
     }
 
     private void OnApplicationPause(bool isPaused)
@@ -102,14 +117,89 @@ public class SettingsManager : Singleton<SettingsManager>
 
     public void SetMasterVolume(float volume)
     {
-        float volumeInDecibels = Mathf.Log10(Mathf.Clamp(volume, MinimumVolume, 1f)) * 20f;
+        ApplyMixerVolume(MasterVolumeMixerParameter, volume);
+        PlayerPrefs.SetFloat(MasterVolumePreferenceKey, volume);
+    }
 
-        if (_mainAudioMixer != null)
+    public void SetMusicVolume(float volume)
+    {
+        ApplyMixerVolume(MusicVolumeMixerParameter, volume);
+        PlayerPrefs.SetFloat(MusicVolumePreferenceKey, volume);
+    }
+
+    public void SetSfxVolume(float volume)
+    {
+        ApplyMixerVolume(SfxVolumeMixerParameter, volume);
+        PlayerPrefs.SetFloat(SfxVolumePreferenceKey, volume);
+    }
+
+    public void SetGraphicsQuality(int qualityIndex)
+    {
+        switch (qualityIndex)
         {
-            _mainAudioMixer.SetFloat(MasterVolumeMixerParameter, volumeInDecibels);
+            case LowQualityIndex:
+                QualitySettings.antiAliasing = 0;
+                QualitySettings.shadows = ShadowQuality.Disable;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Disable;
+                QualitySettings.pixelLightCount = 1;
+                break;
+            case MediumQualityIndex:
+                QualitySettings.antiAliasing = 2;
+                QualitySettings.shadows = ShadowQuality.HardOnly;
+                QualitySettings.shadowResolution = ShadowResolution.Medium;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.Enable;
+                QualitySettings.pixelLightCount = 2;
+                break;
+            case HighQualityIndex:
+                QualitySettings.antiAliasing = 4;
+                QualitySettings.shadows = ShadowQuality.All;
+                QualitySettings.shadowResolution = ShadowResolution.High;
+                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
+                QualitySettings.pixelLightCount = 4;
+                break;
+            default:
+                return;
         }
 
-        PlayerPrefs.SetFloat(MasterVolumePreferenceKey, volume);
+        PlayerPrefs.SetInt(QualityPreferenceKey, qualityIndex);
+    }
+
+    private void ApplyMixerVolume(string mixerParameter, float volume)
+    {
+        if (_mainAudioMixer == null)
+            return;
+
+        float volumeInDecibels = Mathf.Log10(Mathf.Clamp(volume, MinimumVolume, 1f)) * 20f;
+        _mainAudioMixer.SetFloat(mixerParameter, volumeInDecibels);
+    }
+
+    private void RegisterControlListeners()
+    {
+        if (_musicVolumeSlider != null)
+        {
+            _musicVolumeSlider.onValueChanged.RemoveListener(SetMusicVolume);
+            _musicVolumeSlider.onValueChanged.AddListener(SetMusicVolume);
+        }
+
+        if (_sfxVolumeSlider != null)
+        {
+            _sfxVolumeSlider.onValueChanged.RemoveListener(SetSfxVolume);
+            _sfxVolumeSlider.onValueChanged.AddListener(SetSfxVolume);
+        }
+
+        if (_qualityDropdown != null)
+        {
+            _qualityDropdown.onValueChanged.RemoveListener(SetGraphicsQuality);
+            _qualityDropdown.onValueChanged.AddListener(SetGraphicsQuality);
+        }
+    }
+
+    private void PopulateQualityDropdown()
+    {
+        if (_qualityDropdown == null || _qualityDropdown.options.Count > 0)
+            return;
+
+        _qualityDropdown.AddOptions(new List<string> { "Low", "Medium", "High" });
     }
 
     private void PopulateRefreshRateDropdown()
@@ -159,7 +249,7 @@ public class SettingsManager : Singleton<SettingsManager>
 
     private void PopulateScreenModeDropdown()
     {
-        if (_screenModeDropdown == null)
+        if (_screenModeDropdown == null || _screenModeDropdown.options.Count > 0)
             return;
 
         _screenModeDropdown.ClearOptions();
@@ -172,15 +262,25 @@ public class SettingsManager : Singleton<SettingsManager>
         int savedScreenModeIndex = PlayerPrefs.GetInt(ScreenModePreferenceKey, 0);
         int savedLanguageIndex = PlayerPrefs.GetInt(LanguagePreferenceKey, 0);
         float savedVolume = PlayerPrefs.GetFloat(MasterVolumePreferenceKey, DefaultMasterVolume);
+        float savedMusicVolume = PlayerPrefs.GetFloat(MusicVolumePreferenceKey, DefaultMusicVolume);
+        float savedSfxVolume = PlayerPrefs.GetFloat(SfxVolumePreferenceKey, DefaultSfxVolume);
+        int defaultQualityIndex = Application.isConsolePlatform ? MediumQualityIndex : HighQualityIndex;
+        int savedQualityIndex = PlayerPrefs.GetInt(QualityPreferenceKey, defaultQualityIndex);
 
         if (_refreshRateDropdown != null) _refreshRateDropdown.value = savedRefreshRateIndex;
         if (_screenModeDropdown != null) _screenModeDropdown.value = savedScreenModeIndex;
         if (_languageDropdown != null) _languageDropdown.value = savedLanguageIndex;
         if (_volumeSlider != null) _volumeSlider.value = savedVolume;
+        if (_musicVolumeSlider != null) _musicVolumeSlider.SetValueWithoutNotify(savedMusicVolume);
+        if (_sfxVolumeSlider != null) _sfxVolumeSlider.SetValueWithoutNotify(savedSfxVolume);
+        if (_qualityDropdown != null) _qualityDropdown.SetValueWithoutNotify(savedQualityIndex);
 
         SetRefreshRate(savedRefreshRateIndex);
         SetScreenMode(savedScreenModeIndex);
         SetLanguage(savedLanguageIndex);
         SetMasterVolume(savedVolume);
+        SetMusicVolume(savedMusicVolume);
+        SetSfxVolume(savedSfxVolume);
+        SetGraphicsQuality(savedQualityIndex);
     }
 }

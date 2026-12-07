@@ -116,6 +116,7 @@ public static class SaveSystem
 
             if (loadedData != null)
             {
+                loadedData.EnsureCollectionsExist();
                 IsSlotPersisted[slot] = true;
                 return loadedData;
             }

@@ -7,6 +7,9 @@ public class GameManager : Singleton<GameManager>
     private const KeyCode GamepadStartButton = KeyCode.JoystickButton7;
     private const KeyCode GamepadBackButton = KeyCode.JoystickButton1;
 
+    [SerializeField] private int _finalLevelNumber = 3;
+    [SerializeField] private bool _showCreditsAfterFinalLevel = true;
+
     private GameState _currentState;
     private GameState _returnState = GameState.MainMenu;
 
@@ -49,6 +52,41 @@ public class GameManager : Singleton<GameManager>
     private void Update()
     {
         HandleMenuInput();
+        AccumulatePlayTime();
+    }
+
+    private void OnApplicationQuit()
+    {
+        SaveData currentData = SaveSystem.CurrentData;
+
+        if (currentData != null && currentData.HasProgress())
+        {
+            SaveSystem.SaveCurrentSlot();
+        }
+    }
+
+    private void AccumulatePlayTime()
+    {
+        if (!IsPlayingNow || SaveSystem.CurrentData == null)
+            return;
+
+        SaveSystem.CurrentData.playTimeSeconds += Time.deltaTime;
+    }
+
+    public void SaveProgress()
+    {
+        if (SaveSystem.CurrentData == null)
+        {
+            SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
+        }
+
+        if (LevelManager.Instance != null)
+        {
+            LevelManager.Instance.CaptureCheckpoint(SaveSystem.CurrentData);
+        }
+
+        SaveSystem.SaveCurrentSlot();
+        GameLog.Info("[GameManager] Progress saved.");
     }
 
     private void HandleMenuInput()
@@ -107,6 +145,11 @@ public class GameManager : Singleton<GameManager>
         _currentState = newState;
         IsPlayingNow = newState == GameState.Playing;
         IsGameplayActiveNow = IsPlayingNow || newState == GameState.Tutorial;
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.HandleGameStateChanged(newState);
+        }
 
         if (UIManager.Instance != null)
         {
@@ -203,8 +246,16 @@ public class GameManager : Singleton<GameManager>
         if (LevelManager.Instance == null)
             return;
 
+        LevelManager.Instance.MarkLevelFinished();
+
         int completedLevelIndex = LevelManager.Instance.SelectedLevelIndex;
+        RecordLevelCompletion(completedLevelIndex);
         SaveSystem.UnlockNextLevel(completedLevelIndex);
+
+        if (_showCreditsAfterFinalLevel && completedLevelIndex >= _finalLevelNumber)
+        {
+            OpenCredits();
+        }
 
         if (AchievementManager.Instance != null)
         {
@@ -212,7 +263,29 @@ public class GameManager : Singleton<GameManager>
         }
     }
 
-    public void TriggerDefeat() => SetGameState(GameState.Defeat);
+    public void TriggerDefeat()
+    {
+        if (LevelManager.Instance != null)
+        {
+            LevelManager.Instance.MarkLevelFinished();
+        }
+
+        SetGameState(GameState.Defeat);
+    }
+
+    private void RecordLevelCompletion(int completedLevelIndex)
+    {
+        if (SaveSystem.CurrentData == null)
+        {
+            SaveSystem.LoadSlot(SaveSystem.ActiveSlot);
+        }
+
+        float finalScore = ScoreManager.Instance != null ? ScoreManager.Instance.TotalScore : 0f;
+
+        SaveSystem.CurrentData.RecordLevelResult(completedLevelIndex, finalScore);
+        SaveSystem.CurrentData.ClearCheckpoint();
+        SaveSystem.SaveCurrentSlot();
+    }
 
     public void EndGame(bool isVictory)
     {
@@ -242,6 +315,11 @@ public class GameManager : Singleton<GameManager>
 
     public void ReturnToMainMenu()
     {
+        if (LevelManager.Instance != null)
+        {
+            LevelManager.Instance.MarkLevelFinished();
+        }
+
         SetGameState(GameState.MainMenu);
         ReloadActiveScene();
     }

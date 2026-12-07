@@ -12,6 +12,16 @@ public class CashRegister : MonoBehaviour, IInteractable
 
         customer.TakeOrderFromRegister();
         GameLog.Info("Order taken at the register.");
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlaySoundEffect(SoundEffect.TakeOrder);
+        }
+
+        if (FeedbackManager.Instance != null)
+        {
+            FeedbackManager.Instance.PlayBurst(transform.position, FeedbackManager.Instance.SuccessColor);
+        }
     }
 
     public string GetInteractionText()
