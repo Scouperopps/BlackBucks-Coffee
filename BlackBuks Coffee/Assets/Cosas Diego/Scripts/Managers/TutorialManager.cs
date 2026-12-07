@@ -87,7 +87,7 @@ public class TutorialManager : Singleton<TutorialManager>
         SetStep(TutorialStep.CustomerArriving, true);
     }
 
-    public void StopTutorial()
+    public void StopTutorial(bool shouldResetScene = true)
     {
         if (!_isTutorialActive)
             return;
@@ -97,7 +97,7 @@ public class TutorialManager : Singleton<TutorialManager>
         DestroyActiveCustomer();
         ApplyTarget(-1, null);
 
-        if (LevelManager.Instance != null)
+        if (shouldResetScene && LevelManager.Instance != null)
         {
             LevelManager.Instance.ResetSceneState();
         }
@@ -129,11 +129,16 @@ public class TutorialManager : Singleton<TutorialManager>
         if (!_isTutorialActive)
             return;
 
-        if (GameManager.Instance != null && GameManager.Instance.CurrentState != GameState.Tutorial)
+        if (GameManager.Instance != null &&
+            GameManager.Instance.CurrentState != GameState.Tutorial &&
+            !GameManager.Instance.IsTutorialPaused)
         {
-            StopTutorial();
+            StopTutorial(false);
             return;
         }
+
+        if (!GameManager.IsGameplayActiveNow)
+            return;
 
         if (_currentStep == TutorialStep.Completed)
         {

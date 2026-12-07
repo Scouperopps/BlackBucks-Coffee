@@ -12,9 +12,11 @@ public class GameManager : Singleton<GameManager>
 
     private GameState _currentState;
     private GameState _returnState = GameState.MainMenu;
+    private bool _isTutorialPaused;
 
     public GameState CurrentState => _currentState;
     public bool IsPlaying => _currentState == GameState.Playing;
+    public bool IsTutorialPaused => _isTutorialPaused;
     public bool IsGameplayActive => IsPlaying || _currentState == GameState.Tutorial;
 
     public static bool IsPlayingNow { get; private set; }
@@ -101,7 +103,7 @@ public class GameManager : Singleton<GameManager>
         if (DeliveryOrderUI.IsOpen || DeliveryOrderUI.LastClosedFrame == Time.frameCount)
             return;
 
-        if (_currentState == GameState.Playing)
+        if (_currentState == GameState.Playing || _currentState == GameState.Tutorial)
         {
             if (isEscapePressed || isStartPressed)
             {
@@ -128,9 +130,6 @@ public class GameManager : Singleton<GameManager>
             case GameState.Settings:
                 CloseSettings();
                 break;
-            case GameState.Tutorial:
-                CloseTutorial();
-                break;
             case GameState.LevelSelection:
                 CloseLevelSelection();
                 break;
@@ -143,6 +142,12 @@ public class GameManager : Singleton<GameManager>
     public void SetGameState(GameState newState)
     {
         _currentState = newState;
+
+        if (newState != GameState.Paused && newState != GameState.Settings && newState != GameState.Tutorial)
+        {
+            _isTutorialPaused = false;
+        }
+
         IsPlayingNow = newState == GameState.Playing;
         IsGameplayActiveNow = IsPlayingNow || newState == GameState.Tutorial;
 
@@ -166,8 +171,19 @@ public class GameManager : Singleton<GameManager>
     }
 
     public void StartGame() => SetGameState(GameState.Playing);
-    public void PauseGame() => SetGameState(GameState.Paused);
-    public void ResumeGame() => SetGameState(GameState.Playing);
+    public void PauseGame()
+    {
+        _isTutorialPaused = _currentState == GameState.Tutorial;
+        SetGameState(GameState.Paused);
+    }
+
+    public void ResumeGame()
+    {
+        bool shouldReturnToTutorial = _isTutorialPaused;
+
+        SetGameState(shouldReturnToTutorial ? GameState.Tutorial : GameState.Playing);
+        _isTutorialPaused = false;
+    }
 
     public void OpenSaveMenu()
     {
