@@ -43158,6 +43158,101 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dc701f818200cda49b1e0da3bdab1aab, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  _btnPlay:
+  - {fileID: 526084041}
+  _btnResume:
+  - {fileID: 841900510}
+  _btnRestart:
+  - {fileID: 1787594763}
+  - {fileID: 1547137650}
+  _btnMainMenu:
+  - {fileID: 190003128}
+  - {fileID: 616131467}
+  - {fileID: 1813689100}
+  _btnSettings:
+  - {fileID: 422123587}
+  - {fileID: 1009197720}
+  _btnSave:
+  - {fileID: 1434379262}
+  _btnCredits:
+  - {fileID: 942538713}
+  _btnAchievements:
+  - {fileID: 1141887190}
+  _btnTutorial:
+  - {fileID: 1264545040}
+  _btnQuit:
+  - {fileID: 318324993}
+  - {fileID: 1790756964}
+  _btnBack:
+  - {fileID: 1671320871}
+  - {fileID: 1428403151}
+  - {fileID: 2070158268}
+  - {fileID: 1954792702}
+  - {fileID: 2123662686}
+  _btnSkip:
+  - {fileID: 1929749654}
+  _btnConfirm: []
+  _btnDelete:
+  - {fileID: 1898984048}
+  - {fileID: 1921259359}
+  - {fileID: 171399192}
+  _btnSaveGame:
+  - {fileID: 758269213}
+  - {fileID: 1626938683}
+  - {fileID: 233349943}
+  _btnControls: []
+  _btnRetry:
+  - {fileID: 1787594763}
+  - {fileID: 1547137650}
+  _btnNextLevel: []
+  _btnLevel1:
+  - {fileID: 323036858}
+  _btnLevel2:
+  - {fileID: 1772775740}
+  _btnLevel3:
+  - {fileID: 993290892}
+  _txtVictory:
+  - {fileID: 337513299}
+  _txtDefeat:
+  - {fileID: 2130734044}
+  _txtPauseTitle:
+  - {fileID: 739345789}
+  _txtSettingsTitle:
+  - {fileID: 146973006}
+  _txtLevelsTitle:
+  - {fileID: 1337305226}
+  _txtSaveTitle:
+  - {fileID: 347935402}
+  _txtAchievementsTitle: []
+  _txtCreditsTitle:
+  - {fileID: 966695503}
+  _txtControlsTitle: []
+  _txtTitle:
+  - {fileID: 1629619518}
+  _txtLoading: []
+  _txtPressStart: []
+  _txtPressAnyKey: []
+  _lblLanguage: []
+  _lblResolution: []
+  _lblScreenMode: []
+  _lblRefreshRate: []
+  _lblQuality: []
+  _lblColorblindFilter: []
+  _lblMasterVolume: []
+  _lblMusicVolume: []
+  _lblSfxVolume: []
+  _credDevelopedBy: []
+  _credRoleBoth: []
+  _credRoleOmar: []
+  _credRoleDiego: []
+  _credThanks: []
+  _credAssetsNote: []
+  _hudReputation: []
+  _hudCustomerName: []
+  _hudScore: []
+  _screenModeDropdown: {fileID: 0}
+  _qualityDropdown: {fileID: 0}
+  _colorblindDropdown: {fileID: 0}
 --- !u!4 &2057638314
 Transform:
   m_ObjectHideFlags: 0
