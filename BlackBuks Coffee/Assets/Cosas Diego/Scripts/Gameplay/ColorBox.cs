@@ -8,6 +8,8 @@ public class ColorBox : MonoBehaviour, IInteractable
 
     private PlayerInventory _playerInventory;
 
+    public SphereColor ProvidedColor => _sphereColor;
+
     private void Start()
     {
         _playerInventory = FindFirstObjectByType<PlayerInventory>();
@@ -21,11 +23,6 @@ public class ColorBox : MonoBehaviour, IInteractable
         bool wasSphereAdded = interactingInventory.TryAddSphere(_sphereColor);
 
         PlayInteractionFeedback(wasSphereAdded);
-
-        if (wasSphereAdded && TutorialManager.Instance != null)
-        {
-            TutorialManager.Instance.CompleteStep(TutorialStep.PrepareCoffee);
-        }
     }
 
     private void PlayInteractionFeedback(bool wasSphereAdded)

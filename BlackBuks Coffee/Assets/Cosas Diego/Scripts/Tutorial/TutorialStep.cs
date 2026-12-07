@@ -1,9 +1,10 @@
 public enum TutorialStep
 {
-    Welcome,
-    MoveToRegister,
+    CustomerArriving,
     TakeOrder,
-    PrepareCoffee,
-    ServeCustomer,
+    PrepareOrder,
+    DiscardWrongItem,
+    DeliverOrder,
+    CustomerPickup,
     Completed
 }

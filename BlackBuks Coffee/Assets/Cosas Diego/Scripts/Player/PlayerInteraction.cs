@@ -38,6 +38,9 @@ public class PlayerInteraction : MonoBehaviour
 
     private bool CanInteract()
     {
+        if (TutorialManager.Instance != null && TutorialManager.Instance.IsMovementLocked)
+            return false;
+
         return !DeliveryOrderUI.IsOpen && GameManager.IsGameplayActiveNow;
     }
 

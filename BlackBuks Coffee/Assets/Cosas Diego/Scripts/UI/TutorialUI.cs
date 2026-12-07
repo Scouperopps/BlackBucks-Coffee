@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,71 +5,40 @@ using UnityEngine.UI;
 public class TutorialUI : MonoBehaviour
 {
     private const string GamepadKeySuffix = "_gamepad";
-
-    private static readonly Dictionary<TutorialStep, (string LocalizationKey, string FallbackText)> StepInstructions =
-        new Dictionary<TutorialStep, (string, string)>
-        {
-            {
-                TutorialStep.Welcome,
-                ("btn_tutorial_welcome", "Welcome to BlackBuks Coffee! Press Continue to learn how to run the cafe.")
-            },
-            {
-                TutorialStep.MoveToRegister,
-                ("btn_tutorial_move", "Use WASD or the Arrow keys to walk to the cash register on the central counter.")
-            },
-            {
-                TutorialStep.TakeOrder,
-                ("btn_tutorial_order", "Stand in front of the cash register and press E to interact with the customer and take their order.")
-            },
-            {
-                TutorialStep.PrepareCoffee,
-                ("btn_tutorial_prepare", "Pick up the order items with E: cups on the central counter, or blue glasses and muffins on the left bar.")
-            },
-            {
-                TutorialStep.ServeCustomer,
-                ("btn_tutorial_serve", "Go to the delivery area on the counter, press E to type the customer name and deliver their order.")
-            },
-            {
-                TutorialStep.Completed,
-                ("btn_tutorial_complete", "Great job! You have mastered the basics of BlackBuks Coffee.")
-            }
-        };
+    private const string ProgressLocalizationKey = "tut_progress";
 
     [SerializeField] private TextMeshProUGUI _instructionText;
+    [SerializeField] private TextMeshProUGUI _progressText;
     [SerializeField] private Button _nextButton;
     [SerializeField] private Button _skipButton;
 
+    private bool _isSubscribedToTutorial;
     private bool _isSubscribedToDevice;
     private bool _isSubscribedToLanguage;
 
     private void OnEnable()
     {
-        SubscribeToTextChanges();
-
-        if (TutorialManager.Instance != null)
-        {
-            TutorialManager.Instance.OnTutorialStepChanged += UpdateTutorialUI;
-            UpdateTutorialUI(TutorialManager.Instance.CurrentStep);
-        }
+        Subscribe();
 
         if (_nextButton != null)
         {
-            _nextButton.onClick.RemoveAllListeners();
-            _nextButton.onClick.AddListener(HandleNextButtonClicked);
+            _nextButton.gameObject.SetActive(false);
         }
 
         if (_skipButton != null)
         {
-            _skipButton.onClick.RemoveAllListeners();
+            _skipButton.onClick.RemoveListener(HandleSkipButtonClicked);
             _skipButton.onClick.AddListener(HandleSkipButtonClicked);
         }
+
+        RefreshDisplay();
     }
 
     private void OnDisable()
     {
-        if (TutorialManager.Instance != null)
+        if (_isSubscribedToTutorial && TutorialManager.Instance != null)
         {
-            TutorialManager.Instance.OnTutorialStepChanged -= UpdateTutorialUI;
+            TutorialManager.Instance.OnTutorialStepChanged -= HandleStepChanged;
         }
 
         if (_isSubscribedToDevice && InputDeviceDetector.Instance != null)
@@ -80,28 +48,22 @@ public class TutorialUI : MonoBehaviour
 
         if (_isSubscribedToLanguage && LocalizationManager.Instance != null)
         {
-            LocalizationManager.Instance.OnLanguageChanged -= RefreshCurrentStep;
+            LocalizationManager.Instance.OnLanguageChanged -= RefreshDisplay;
         }
 
+        _isSubscribedToTutorial = false;
         _isSubscribedToDevice = false;
         _isSubscribedToLanguage = false;
     }
 
-    private void HandleDeviceChanged(bool isUsingGamepad)
+    private void Subscribe()
     {
-        RefreshCurrentStep();
-    }
-
-    private void RefreshCurrentStep()
-    {
-        if (TutorialManager.Instance != null)
+        if (!_isSubscribedToTutorial && TutorialManager.Instance != null)
         {
-            UpdateTutorialUI(TutorialManager.Instance.CurrentStep);
+            TutorialManager.Instance.OnTutorialStepChanged += HandleStepChanged;
+            _isSubscribedToTutorial = true;
         }
-    }
 
-    private void SubscribeToTextChanges()
-    {
         if (!_isSubscribedToDevice && InputDeviceDetector.Instance != null)
         {
             InputDeviceDetector.Instance.OnDeviceChanged += HandleDeviceChanged;
@@ -110,29 +72,37 @@ public class TutorialUI : MonoBehaviour
 
         if (!_isSubscribedToLanguage && LocalizationManager.Instance != null)
         {
-            LocalizationManager.Instance.OnLanguageChanged += RefreshCurrentStep;
+            LocalizationManager.Instance.OnLanguageChanged += RefreshDisplay;
             _isSubscribedToLanguage = true;
         }
     }
 
-    private void UpdateTutorialUI(TutorialStep currentStep)
+    private void HandleStepChanged(TutorialStep step)
     {
-        if (_nextButton != null)
-        {
-            bool shouldShowNextButton = currentStep == TutorialStep.Welcome || currentStep == TutorialStep.Completed;
-            _nextButton.gameObject.SetActive(shouldShowNextButton);
-        }
-
-        if (StepInstructions.TryGetValue(currentStep, out var instruction))
-        {
-            ShowInstruction(instruction.LocalizationKey, instruction.FallbackText);
-        }
+        RefreshDisplay();
     }
 
-    private void ShowInstruction(string localizationKey, string fallbackText)
+    private void HandleDeviceChanged(bool isUsingGamepad)
+    {
+        RefreshDisplay();
+    }
+
+    private void RefreshDisplay()
+    {
+        if (TutorialManager.Instance == null)
+            return;
+
+        ShowHint(TutorialManager.Instance.CurrentStep);
+        ShowProgress();
+    }
+
+    private void ShowHint(TutorialStep step)
     {
         if (_instructionText == null)
             return;
+
+        string localizationKey = GetHintLocalizationKey(step);
+        string fallbackText = GetHintFallbackText(step);
 
         if (LocalizationManager.Instance == null)
         {
@@ -141,24 +111,70 @@ public class TutorialUI : MonoBehaviour
         }
 
         bool isUsingGamepad = InputDeviceDetector.Instance != null && InputDeviceDetector.Instance.IsUsingGamepad;
-        string deviceKey = localizationKey + GamepadKeySuffix;
         string localizedText = isUsingGamepad
-            ? LocalizationManager.Instance.GetLocalizedTextOrDefault(deviceKey, "")
+            ? LocalizationManager.Instance.GetLocalizedTextOrDefault(localizationKey + GamepadKeySuffix, "")
             : "";
 
         if (string.IsNullOrEmpty(localizedText))
         {
-            localizedText = LocalizationManager.Instance.GetLocalizedText(localizationKey);
+            localizedText = LocalizationManager.Instance.GetLocalizedTextOrDefault(localizationKey, fallbackText);
         }
 
         _instructionText.text = localizedText;
     }
 
-    private void HandleNextButtonClicked()
+    private void ShowProgress()
     {
-        if (TutorialManager.Instance != null)
+        if (_progressText == null)
+            return;
+
+        int currentNumber = TutorialManager.Instance.CurrentCustomerNumber;
+        int totalCount = TutorialManager.Instance.TotalCustomerCount;
+
+        _progressText.text = LocalizationManager.Instance != null
+            ? LocalizationManager.Instance.GetFormattedText(ProgressLocalizationKey, "Customer {0}/{1}", currentNumber, totalCount)
+            : string.Format("Customer {0}/{1}", currentNumber, totalCount);
+    }
+
+    private string GetHintLocalizationKey(TutorialStep step)
+    {
+        switch (step)
         {
-            TutorialManager.Instance.OnNextButtonClicked();
+            case TutorialStep.CustomerArriving:
+                return "tut_hint_arriving";
+            case TutorialStep.TakeOrder:
+                return "tut_hint_take_order";
+            case TutorialStep.PrepareOrder:
+                return "tut_hint_prepare";
+            case TutorialStep.DiscardWrongItem:
+                return "tut_hint_discard";
+            case TutorialStep.DeliverOrder:
+                return "tut_hint_deliver";
+            case TutorialStep.CustomerPickup:
+                return "tut_hint_pickup";
+            default:
+                return "btn_tutorial_complete";
+        }
+    }
+
+    private string GetHintFallbackText(TutorialStep step)
+    {
+        switch (step)
+        {
+            case TutorialStep.CustomerArriving:
+                return "A customer is walking up to the register...";
+            case TutorialStep.TakeOrder:
+                return "Go to the highlighted register and press E to take the order.";
+            case TutorialStep.PrepareOrder:
+                return "Pick up the order ingredients at the highlighted stations with E.";
+            case TutorialStep.DiscardWrongItem:
+                return "Wrong ingredient: throw it in the trash can with E.";
+            case TutorialStep.DeliverOrder:
+                return "Take the order to the delivery table, press E and type the customer's name.";
+            case TutorialStep.CustomerPickup:
+                return "Nice! The customer will pick up the order.";
+            default:
+                return "Great job! You have mastered the basics of BlackBuks Coffee.";
         }
     }
 

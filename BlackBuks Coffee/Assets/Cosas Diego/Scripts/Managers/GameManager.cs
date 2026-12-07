@@ -197,6 +197,11 @@ public class GameManager : Singleton<GameManager>
     {
         RememberReturnState(GameState.MainMenu, GameState.Paused, GameState.LevelSelection, GameState.SaveMenu);
         SetGameState(GameState.Tutorial);
+
+        if (TutorialManager.Instance != null)
+        {
+            TutorialManager.Instance.BeginTutorial();
+        }
     }
 
     public void CloseTutorial() => SetGameState(_returnState);

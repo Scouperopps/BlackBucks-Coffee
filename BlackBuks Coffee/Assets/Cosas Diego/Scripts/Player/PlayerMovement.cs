@@ -66,10 +66,7 @@ public class PlayerMovement : MonoBehaviour
         if (!GameManager.IsGameplayActiveNow)
             return false;
 
-        if (TutorialManager.Instance == null || !TutorialManager.Instance.IsTutorialActive)
-            return true;
-
-        return TutorialManager.Instance.CurrentStep != TutorialStep.Welcome;
+        return TutorialManager.Instance == null || !TutorialManager.Instance.IsMovementLocked;
     }
 
     private void MoveRelativeToCamera()

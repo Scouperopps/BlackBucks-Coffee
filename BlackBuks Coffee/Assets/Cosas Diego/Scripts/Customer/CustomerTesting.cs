@@ -76,12 +76,17 @@ public class Customer : MonoBehaviour
 
     public void Initialize(Transform registerPoint, Transform exitPoint, float patienceSeconds, int maxItemsPerOrder)
     {
+        Initialize(registerPoint, exitPoint, patienceSeconds, maxItemsPerOrder, null);
+    }
+
+    public void Initialize(Transform registerPoint, Transform exitPoint, float patienceSeconds, int maxItemsPerOrder, string forcedCustomerName)
+    {
         ResetRuntimeState();
 
         _targetPosition = registerPoint != null ? registerPoint.position : _transform.position;
         _exitPoint = exitPoint;
         _patienceSeconds = patienceSeconds;
-        _customerName = PickRandomCustomerName();
+        _customerName = string.IsNullOrEmpty(forcedCustomerName) ? PickRandomCustomerName() : forcedCustomerName;
 
         GenerateOrder(maxItemsPerOrder);
         SetState(CustomerState.MovingToPoint);
@@ -130,8 +135,6 @@ public class Customer : MonoBehaviour
 
         _targetPosition = orderTablePoint.position;
         SetState(CustomerState.MovingToOrderTable);
-
-        CompleteTutorialStep(TutorialStep.ServeCustomer);
     }
 
     public void TakeOrderFromRegister()
@@ -159,8 +162,6 @@ public class Customer : MonoBehaviour
         {
             CustomerManager.Instance.ServeCustomerAtRegister(this);
         }
-
-        CompleteTutorialStep(TutorialStep.TakeOrder);
     }
 
     public void LeaveStore(bool wasSatisfied)
@@ -335,11 +336,4 @@ public class Customer : MonoBehaviour
         }
     }
 
-    private void CompleteTutorialStep(TutorialStep step)
-    {
-        if (TutorialManager.Instance != null)
-        {
-            TutorialManager.Instance.CompleteStep(step);
-        }
-    }
 }

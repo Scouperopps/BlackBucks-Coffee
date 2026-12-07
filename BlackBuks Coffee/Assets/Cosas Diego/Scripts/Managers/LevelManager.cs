@@ -44,6 +44,12 @@ public class LevelManager : Singleton<LevelManager>
         BeginSelectedLevel();
     }
 
+    public void ResetSceneState()
+    {
+        _isLevelInProgress = false;
+        ResetLevelScene();
+    }
+
     public void MarkLevelFinished()
     {
         _isLevelInProgress = false;
