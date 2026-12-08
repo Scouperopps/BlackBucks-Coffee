@@ -319,7 +319,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 65c532d2f022b7d41ae7fc84f9faebff, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::StartScreenController
-  nextScene: LoadingScreen
+  _nextSceneName: LoadingScreen
 --- !u!4 &556074266
 Transform:
   m_ObjectHideFlags: 0
@@ -330,6 +330,106 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 407.1939, y: -0.00001, z: -1166.7043}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1168269505
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1168269507}
+  - component: {fileID: 1168269506}
+  m_Layer: 0
+  m_Name: LocalizationManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1168269506
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1168269505}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc701f818200cda49b1e0da3bdab1aab, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _btnPlay: []
+  _btnResume: []
+  _btnRestart: []
+  _btnMainMenu: []
+  _btnSettings: []
+  _btnSave: []
+  _btnCredits: []
+  _btnAchievements: []
+  _btnTutorial: []
+  _btnQuit: []
+  _btnBack: []
+  _btnSkip: []
+  _btnConfirm: []
+  _btnDelete: []
+  _btnSaveGame: []
+  _btnControls: []
+  _btnRetry: []
+  _btnNextLevel: []
+  _btnLevel1: []
+  _btnLevel2: []
+  _btnLevel3: []
+  _txtVictory: []
+  _txtDefeat: []
+  _txtPauseTitle: []
+  _txtSettingsTitle: []
+  _txtLevelsTitle: []
+  _txtSaveTitle: []
+  _txtAchievementsTitle: []
+  _txtCreditsTitle: []
+  _txtControlsTitle: []
+  _txtTitle: []
+  _txtLoading: []
+  _txtPressStart: []
+  _txtPressAnyKey:
+  - {fileID: 1723769337}
+  _lblLanguage: []
+  _lblResolution: []
+  _lblScreenMode: []
+  _lblRefreshRate: []
+  _lblQuality: []
+  _lblColorblindFilter: []
+  _lblMasterVolume: []
+  _lblMusicVolume: []
+  _lblSfxVolume: []
+  _credDevelopedBy: []
+  _credRoleBoth: []
+  _credRoleOmar: []
+  _credRoleDiego: []
+  _credThanks: []
+  _credAssetsNote: []
+  _hudReputation: []
+  _hudCustomerName: []
+  _hudScore: []
+  _screenModeDropdown: {fileID: 0}
+  _qualityDropdown: {fileID: 0}
+  _colorblindDropdown: {fileID: 0}
+--- !u!4 &1168269507
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1168269505}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 612.00354, y: 452.22165, z: -798.78064}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -361,14 +461,14 @@ Light:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1326178093}
   m_Enabled: 1
-  serializedVersion: 12
+  serializedVersion: 11
   m_Type: 1
   m_Color: {r: 1, g: 0.95686275, b: 0.8392157, a: 1}
   m_Intensity: 1
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
-  m_CookieSize2D: {x: 10, y: 10}
+  m_CookieSize: 10
   m_Shadows:
     m_Type: 2
     m_Resolution: -1
@@ -445,23 +545,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 474bcb49853aa07438625e644c072ee6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.UniversalAdditionalLightData
+  m_Version: 4
   m_UsePipelineSettings: 1
   m_AdditionalLightsShadowResolutionTier: 2
+  m_LightLayerMask: 1
+  m_RenderingLayers: 1
   m_CustomShadowLayers: 0
+  m_ShadowLayerMask: 1
+  m_ShadowRenderingLayers: 1
   m_LightCookieSize: {x: 1, y: 1}
   m_LightCookieOffset: {x: 0, y: 0}
   m_SoftShadowQuality: 0
-  m_RenderingLayersMask:
-    serializedVersion: 0
-    m_Bits: 1
-  m_ShadowRenderingLayersMask:
-    serializedVersion: 0
-    m_Bits: 1
-  m_Version: 4
-  m_LightLayerMask: 1
-  m_ShadowLayerMask: 1
-  m_RenderingLayers: 1
-  m_ShadowRenderingLayers: 1
 --- !u!1 &1440170172
 GameObject:
   m_ObjectHideFlags: 0
@@ -788,3 +882,4 @@ SceneRoots:
   - {fileID: 505387710}
   - {fileID: 1780888398}
   - {fileID: 556074266}
+  - {fileID: 1168269507}

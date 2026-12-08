@@ -1184,11 +1184,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   _musicMixerGroup: {fileID: -8856607977874824071, guid: 91ad5a4d38dcdd440aeb22b6f9b4d71d, type: 2}
   _sfxMixerGroup: {fileID: 2102233944463090867, guid: 91ad5a4d38dcdd440aeb22b6f9b4d71d, type: 2}
-  _menuMusic: {fileID: 0}
-  _gameplayMusic: {fileID: 0}
+  _menuMusic: {fileID: 8300000, guid: 7e4daf74b207cab4e94ad0d1d1851461, type: 3}
+  _gameplayMusic: {fileID: 8300000, guid: 7e4daf74b207cab4e94ad0d1d1851461, type: 3}
   _musicFadeSeconds: 0.8
   _musicVolume: 0.7
-  _soundEffects: []
+  _soundEffects:
+  - effect: 3
+    clips:
+    - {fileID: 8300000, guid: 77435c1c190cd6b4eadf262451202225, type: 3}
+    volume: 1
 --- !u!1 &47806481
 GameObject:
   m_ObjectHideFlags: 0
@@ -15012,7 +15016,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: High
+  m_text: Low
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
@@ -43232,27 +43236,40 @@ MonoBehaviour:
   _txtLoading: []
   _txtPressStart: []
   _txtPressAnyKey: []
-  _lblLanguage: []
-  _lblResolution: []
-  _lblScreenMode: []
-  _lblRefreshRate: []
-  _lblQuality: []
+  _lblLanguage:
+  - {fileID: 634430539}
+  _lblResolution:
+  - {fileID: 1659437742}
+  _lblScreenMode:
+  - {fileID: 986665908}
+  _lblRefreshRate:
+  - {fileID: 459883609}
+  _lblQuality:
+  - {fileID: 6220614}
   _lblColorblindFilter: []
-  _lblMasterVolume: []
-  _lblMusicVolume: []
-  _lblSfxVolume: []
-  _credDevelopedBy: []
-  _credRoleBoth: []
-  _credRoleOmar: []
-  _credRoleDiego: []
+  _lblMasterVolume:
+  - {fileID: 1498850973}
+  _lblMusicVolume:
+  - {fileID: 1321946946}
+  _lblSfxVolume:
+  - {fileID: 1658256032}
+  _credDevelopedBy:
+  - {fileID: 1668959517}
+  - {fileID: 138881263}
+  _credRoleBoth:
+  - {fileID: 457529401}
+  _credRoleOmar:
+  - {fileID: 694140060}
+  _credRoleDiego:
+  - {fileID: 2132183643}
   _credThanks: []
   _credAssetsNote: []
   _hudReputation: []
   _hudCustomerName: []
   _hudScore: []
-  _screenModeDropdown: {fileID: 0}
-  _qualityDropdown: {fileID: 0}
-  _colorblindDropdown: {fileID: 0}
+  _screenModeDropdown: {fileID: 799215371}
+  _qualityDropdown: {fileID: 213259916}
+  _colorblindDropdown: {fileID: 1034244938}
 --- !u!4 &2057638314
 Transform:
   m_ObjectHideFlags: 0
